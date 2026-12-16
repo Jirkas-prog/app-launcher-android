@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_lime">#BCF574</color>
+    <color name="w_blue">#78BCFF</color>
+    <color name="w_violet">#B798FF</color>
+    <color name="w_ripple">#38FFFFFF</color>
+
+    <style name="w_button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@drawable/w_single_touch</item>
+        <item name="android:padding">5dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+    <style name="w_segment" parent="@style/w_button">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/w_segment_touch</item>
+        <item name="android:padding">3dp</item>
+    </style>
+</resources>

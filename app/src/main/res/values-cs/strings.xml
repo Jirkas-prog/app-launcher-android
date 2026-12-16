@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rozcestník</string>
+    <string name="error_catalog">Seznam aplikací se nepodařilo načíst.</string>
+    <string name="error_launch">Aplikaci se nepodařilo otevřít.</string>
+    <string name="w_label_honey">Plástve</string>
+    <string name="w_label_list">Abeceda</string>
+    <string name="w_label_grid">Dlaždice</string>
+    <string name="w_label_trio">Tři pohledy</string>
+    <string name="w_desc_honey">Otevřít Plástve</string>
+    <string name="w_desc_list">Otevřít abecední seznam aplikací</string>
+    <string name="w_desc_grid">Otevřít Dlaždice</string>
+    <string name="w_desc_trio">Plástve, Abeceda a Dlaždice vedle sebe</string>
+</resources>

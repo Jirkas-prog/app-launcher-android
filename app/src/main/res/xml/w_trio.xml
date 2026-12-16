@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:minWidth="92dp"
+    android:minHeight="40dp"
+    android:resizeMode="horizontal"
+    android:minResizeWidth="92dp"
+    android:initialLayout="@layout/w_trio"
+    android:previewLayout="@layout/w_trio"
+    android:previewImage="@drawable/w_preview_trio"
+    android:description="@string/w_desc_trio"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

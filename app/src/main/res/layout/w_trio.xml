@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="@drawable/w_panel"
+    android:gravity="center"
+    android:baselineAligned="false"
+    android:padding="2dp"
+    android:divider="@drawable/w_divider"
+    android:dividerPadding="10dp"
+    android:showDividers="middle">
+    <ImageButton
+        style="@style/w_segment"
+        android:id="@+id/w_honey"
+        android:contentDescription="@string/w_desc_honey"
+        android:src="@drawable/w_mark_honey" />
+    <ImageButton
+        style="@style/w_segment"
+        android:id="@+id/w_list"
+        android:contentDescription="@string/w_desc_list"
+        android:src="@drawable/w_mark_list" />
+    <ImageButton
+        style="@style/w_segment"
+        android:id="@+id/w_grid"
+        android:contentDescription="@string/w_desc_grid"
+        android:src="@drawable/w_mark_grid" />
+</LinearLayout>

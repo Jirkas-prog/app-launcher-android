@@ -1,0 +1,43 @@
+# Rozcestník for Android
+
+**English** · [Česky](README.cs.md)
+
+Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Rozcestník runs alongside your home screen. Switch views with the three buttons in the app or open a view directly from a widget.
+
+## Install and update
+
+1. On a phone or tablet with Android 8.0 (API 26) or later and an up-to-date Android System WebView, open the **v0.3.1** release. Download `Rozcestnik-0.3.1.apk` and `SHA256SUMS.txt`. The same APK works across CPU architectures.
+2. Check the SHA-256 digest against the checksum file. For example, run `Get-FileHash .\Rozcestnik-0.3.1.apk -Algorithm SHA256` in PowerShell. If the values differ, discard the download.
+3. Open the APK and confirm installation. If prompted, allow that browser or file manager to install apps, then revoke this access after installation.
+4. To update a matching signed copy, open the newer APK and choose **Update**. Version 0.3.1 uses the same package and signing certificate as 0.3, with version code 4. If Android rejects an update, check the source and signature before proceeding. Uninstalling or clearing storage removes local settings, folders and favorites.
+
+## Make it yours
+
+- **Favorites** — Touch and hold an icon, then choose **Add to Favorites** or **Remove from Favorites**. In A–Z and Grid, tap **Show all** when favorites span multiple rows. Hold a favorite and drag it to reorder. In Honeycomb, favorites appear near the center.
+- **Folders** — Use the same menu to change an app’s folder. The initial categories come from Android. Your changes apply only inside Rozcestník.
+- **Appearance** — Choose English or Czech, four presets or **Custom**. Choose black, white or your own background for each view. **Animation speed** offers independent controls for expanding favorites and moving adjacent icons. Both start at 0.5×. System reduced motion takes precedence.
+- **Widgets** — Add a single 1 × 1 shortcut or a 2 × 1 row of three view buttons. Confirm the request on the home screen. If pinning is unavailable, use your launcher’s widget picker. The launcher controls sizing and placement.
+
+## Try it in a browser
+
+Download and extract the source archive or clone this repository. Open [demo/index.html](demo/index.html) locally in a modern browser, keeping the directory structure intact. The demo uses the app’s actual interface with 52 fictional names and original illustrated icons. Launches and widgets are simulated. The sample catalog is excluded from the APK.
+
+## Privacy and limitations
+
+Rozcestník queries launchable activities visible to the current Android profile. Hidden apps, other profiles and apps without a launcher entry may be missing. It cannot change your launcher’s folders. App identifiers, favorites and settings stay in private app storage. The package requests no Android permissions and blocks network access in its WebView. The browser demo stores its preferences locally when supported.
+
+The signed package, its metadata and the interface with a simulated Android bridge were checked for this release. Installation, upgrade, uninstallation and widget placement on Android hardware remain unverified.
+
+## Build from source
+
+On Windows, install PowerShell 5.1 or later, Android SDK Platform 34, Build Tools 34.0.0, JDK 8 and Java 17. Set `ANDROID_SDK_ROOT`, `JAVA8_HOME` and `JAVA17_HOME` to their installation directories. From the repository root run
+
+```powershell
+.\build.ps1 -Sdk $env:ANDROID_SDK_ROOT -Jdk8Bin "$env:JAVA8_HOME\bin" -Java17 "$env:JAVA17_HOME\bin\java.exe"
+```
+
+The unsigned APK appears in `out/`. For a personal build, add `-Keystore`, `-KeyAlias` and `-StorePassFile` with your own external signing inputs. Use `-KeyPassFile` only for a separate key password. Keep those files outside the repository. A different signing key cannot update the official build.
+
+## Terms
+
+The source, app artwork and demo illustrations are provided here for inspection. No separate license for reuse or redistribution is granted in this repository.

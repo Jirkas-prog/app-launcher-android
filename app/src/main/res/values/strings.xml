@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rozcestník</string>
+    <string name="error_catalog">Could not load the app list.</string>
+    <string name="error_launch">Could not open the app.</string>
+    <string name="w_label_honey">Honeycomb</string>
+    <string name="w_label_list">A–Z</string>
+    <string name="w_label_grid">Grid</string>
+    <string name="w_label_trio">Three views</string>
+    <string name="w_desc_honey">Open Honeycomb</string>
+    <string name="w_desc_list">Open the alphabetical app list</string>
+    <string name="w_desc_grid">Open Grid</string>
+    <string name="w_desc_trio">Honeycomb, A–Z and Grid side by side</string>
+</resources>

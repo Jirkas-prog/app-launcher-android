@@ -1,0 +1,14 @@
+/out/
+*.apk
+*.aab
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pass
+*.pem
+*.key
+local.properties
+.env
+.idea/
+.gradle/

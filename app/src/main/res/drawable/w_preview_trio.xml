@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="144dp" android:height="60dp" android:drawable="@drawable/w_panel" />
+    <item android:width="38dp" android:height="38dp" android:gravity="left|center_vertical"
+        android:left="5dp" android:drawable="@drawable/w_mark_honey" />
+    <item android:width="38dp" android:height="38dp" android:gravity="center"
+        android:drawable="@drawable/w_mark_list" />
+    <item android:width="38dp" android:height="38dp" android:gravity="right|center_vertical"
+        android:right="5dp" android:drawable="@drawable/w_mark_grid" />
+</layer-list>
