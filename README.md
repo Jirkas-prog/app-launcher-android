@@ -6,7 +6,7 @@
 
 Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Rozcestník runs alongside your home screen. Switch views with the three buttons in the app or open a view directly from a widget.
 
-**[Download APK 0.3.1](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.1/Rozcestnik-0.3.1.apk)** · [Release and checksum](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.1)
+**[Download APK 0.3.2](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.2/Rozcestnik-0.3.2.apk)** · [Release and checksum](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.2)
 
 ![Honeycomb, A–Z and Grid with sample apps](store/rozcestnik-android/preview.jpg)
 
@@ -14,10 +14,10 @@ Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Ro
 
 ## Install and update
 
-1. On a phone or tablet with Android 8.0 (API 26) or later and an up-to-date Android System WebView, open the [v0.3.1](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.1) release. Download `Rozcestnik-0.3.1.apk` and `SHA256SUMS.txt`. The same APK works across CPU architectures.
-2. Check the SHA-256 digest against the checksum file. For example, run `Get-FileHash .\Rozcestnik-0.3.1.apk -Algorithm SHA256` in PowerShell. If the values differ, discard the download.
+1. On a phone or tablet with Android 8.0 (API 26) or later and an up-to-date Android System WebView, open the [v0.3.2](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.2) release. Download `Rozcestnik-0.3.2.apk` and `SHA256SUMS.txt`. The same APK works across CPU architectures.
+2. Check the SHA-256 digest against the checksum file. For example, run `Get-FileHash .\Rozcestnik-0.3.2.apk -Algorithm SHA256` in PowerShell. If the values differ, discard the download.
 3. Open the APK and confirm installation. If prompted, allow that browser or file manager to install apps, then revoke this access after installation.
-4. To update a matching signed copy, open the newer APK and choose **Update**. Version 0.3.1 uses the same package and signing certificate as 0.3, with version code 4. If Android rejects an update, check the source and signature before proceeding. Uninstalling or clearing storage removes local settings, folders and favorites.
+4. To update a matching signed copy, open the newer APK and choose **Update**. Version 0.3.2 uses the same package and signing certificate as 0.3.1, with version code 5. If Android rejects an update, check the source and signature before proceeding. Uninstalling or clearing storage removes local settings, folders and favorites.
 
 ## Make it yours
 

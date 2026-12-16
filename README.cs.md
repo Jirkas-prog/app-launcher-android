@@ -6,7 +6,7 @@
 
 Vyhledávej a spouštěj aplikace v pohyblivých plástvích, abecedním seznamu nebo mřížce dlaždic. Rozcestník funguje vedle stávající domovské obrazovky. Pohled přepneš přímo v aplikaci nebo ho otevřeš widgetem z plochy.
 
-**[Stáhnout APK 0.3.1](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.1/Rozcestnik-0.3.1.apk)** · [Vydání a kontrolní součet](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.1)
+**[Stáhnout APK 0.3.2](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.2/Rozcestnik-0.3.2.apk)** · [Vydání a kontrolní součet](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.2)
 
 ![Plástve, Abeceda a Dlaždice s ukázkovými aplikacemi](store/rozcestnik-android/preview.jpg)
 
@@ -14,10 +14,10 @@ Vyhledávej a spouštěj aplikace v pohyblivých plástvích, abecedním seznamu
 
 ## Instalace a aktualizace
 
-1. Na telefonu nebo tabletu s Androidem 8.0 (API 26) či novějším a aktuální komponentou Android System WebView otevři vydání [v0.3.1](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.1). Stáhni `Rozcestnik-0.3.1.apk` a `SHA256SUMS.txt`. Jeden balíček funguje na různých architekturách procesoru.
-2. Porovnej SHA-256 balíčku s hodnotou v souboru kontrolních součtů. V PowerShellu ji získáš příkazem `Get-FileHash .\Rozcestnik-0.3.1.apk -Algorithm SHA256`. Pokud se hodnoty liší, stažený soubor nepoužívej.
+1. Na telefonu nebo tabletu s Androidem 8.0 (API 26) či novějším a aktuální komponentou Android System WebView otevři vydání [v0.3.2](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.2). Stáhni `Rozcestnik-0.3.2.apk` a `SHA256SUMS.txt`. Jeden balíček funguje na různých architekturách procesoru.
+2. Porovnej SHA-256 balíčku s hodnotou v souboru kontrolních součtů. V PowerShellu ji získáš příkazem `Get-FileHash .\Rozcestnik-0.3.2.apk -Algorithm SHA256`. Pokud se hodnoty liší, stažený soubor nepoužívej.
 3. Otevři APK a potvrď instalaci. Pokud tě k tomu Android vyzve, povol instalaci z daného prohlížeče nebo správce souborů. Po instalaci můžeš povolení opět vypnout.
-4. Pro aktualizaci otevři novější APK a vyber **Aktualizovat**. Verze 0.3.1 má stejný identifikátor i podpisový certifikát jako 0.3 a vyšší číslo sestavení 4. Pokud Android aktualizaci odmítne, ověř původ a podpis balíčku. Odinstalací nebo vymazáním dat přijdeš o místní nastavení, složky i oblíbené.
+4. Pro aktualizaci otevři novější APK a vyber **Aktualizovat**. Verze 0.3.2 má stejný identifikátor i podpisový certifikát jako 0.3.1 a vyšší číslo sestavení 5. Pokud Android aktualizaci odmítne, ověř původ a podpis balíčku. Odinstalací nebo vymazáním dat přijdeš o místní nastavení, složky i oblíbené.
 
 ## Ovládání
 
