@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "apps": [
+    {
+      "id": "rozcestnik-android",
+      "name": "Rozcestník",
+      "description": "Spouštěj aplikace z abecedního seznamu, dlaždic nebo pohyblivých pláství. Oblíbené můžeš rozbalit a seřadit tažením. Widgety na ploše otevřou vybraný pohled. Funguje offline na telefonech a tabletech s Androidem 8 nebo novějším.",
+      "category": "android",
+      "version": "0.3.1",
+      "kind": "apk",
+      "packageName": "cz.jiric.rozcestnik",
+      "versionCode": 4,
+      "repository": "https://github.com/Jirkas-prog/rozcestnik-android",
+      "url": "https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.1/Rozcestnik-0.3.1.apk",
+      "sha256": "1b3cd7634ad9615c3b2ee99a781a372eebb33d09a9a30329078faf58da1c75be",
+      "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/rozcestnik-android/main/store/rozcestnik-android/icon.png",
+      "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/rozcestnik-android/main/store/rozcestnik-android/preview.jpg"
+    }
+  ]
+}
