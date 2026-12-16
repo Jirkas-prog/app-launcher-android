@@ -21,7 +21,10 @@ Vyhledávej a spouštěj aplikace v pohyblivých plástvích, abecedním seznamu
 
 ## Ovládání
 
-- **Oblíbené** — Podrž ikonu a zvol **Přidat do oblíbených** nebo **Odebrat z oblíbených**. Pokud máš víc řádků, v Abecedě a Dlaždicích je rozbalíš tlačítkem **Všechny**. Pořadí změníš podržením a tažením. V Plástvích najdeš oblíbené uprostřed.
+- **Oblíbené** — Podrž ikonu a zvol **Přidat do oblíbených** nebo **Odebrat z oblíbených**. Pokud máš víc řádků, v Abecedě a Dlaždicích je rozbalíš tlačítkem **Všechny**. Pořadí změníš podržením a tažením. V původním řazení Pláství jsou oblíbené uprostřed.
+- **Plástve** — V režimu **Podle barev** najdeš podobné ikony u sebe. **Barevný kruh** je rozloží podle odstínu kolem středu. Barvy se počítají z ikon přímo v zařízení. Tažením se volně posouváš a dvěma prsty měníš přiblížení. Klepnutím na ikonu aplikaci otevřeš. Klepni do mezery nebo znovu na záložku **Plástve** a uvidíš vycentrovaný přehled.
+- **Abeceda a Dlaždice** — Klepnutím na písmeno vpravo přejdeš k první odpovídající aplikaci. Tažením po liště se plynule posouváš i mezi písmeny.
+- **Aktualizace seznamu** — Při návratu aplikace do popředí a při změnách balíčků Rozcestník zkontroluje seznam aplikací. Po změně ikony obnoví i barevné řazení. Probíhající gesto můžeš v klidu dokončit.
 - **Složky** — Ve stejné nabídce můžeš změnit složku aplikace. Výchozí kategorie poskytuje Android. Vlastní úpravy platí jen uvnitř Rozcestníku.
 - **Vzhled** — Vyber si češtinu nebo angličtinu, čtyři předvolby nebo **Vlastní**. Pro každý pohled zvlášť můžeš nastavit černou, bílou nebo vlastní barvu pozadí. V nabídce **Rychlost animací** nastavíš rozbalení oblíbených a odsouvání okolních ikon samostatně. Výchozí rychlost obou je 0,5×. Systémové omezení pohybu má přednost.
 - **Widgety** — Na plochu přidej zkratku jednoho pohledu 1 × 1 nebo tři tlačítka vedle sebe 2 × 1. Přidání potvrď na ploše. Pokud přímé přidání není dostupné, použij systémovou nabídku widgetů. Konečnou velikost a polohu řídí domovská obrazovka.

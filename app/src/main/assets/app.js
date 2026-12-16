@@ -46,10 +46,11 @@ setLocale();
 
 const categories=['Hry','Hudba','Video','Fotky','Sociální sítě','Zprávy','Mapy','Práce','Zpřístupnění','Ostatní'];
 const englishCategories=['Games','Music','Video','Photos','Social','News','Maps','Productivity','Accessibility','Other'];
-const prefs=()=>({stars:device?[]:demo.stars.slice(),theme:0,mode:device?'list':'grid',folders:[],assigned:{},desc:false,panelSpeed:.5,shiftSpeed:.5,customBase:null,backgrounds:{},lang});
+const prefs=()=>({stars:device?[]:demo.stars.slice(),theme:0,mode:device?'list':'honey',honeySort:'original',folders:[],assigned:{},desc:false,panelSpeed:.5,shiftSpeed:.5,customBase:null,backgrounds:{},lang});
 const key='rozcestnik-sample-v1';
 let state=prefs(),persist=true;
 try{const old=JSON.parse((device?Phone.readState():localStorage.getItem(key))||'null');if(old&&Array.isArray(old.stars)&&modes[old.mode]&&themes[old.theme])Object.assign(state,old)}catch(e){persist=false}
+if(!['original','color','wheel'].includes(state.honeySort))state.honeySort='original';
 if(state.lang==='cs'||state.lang==='en')lang=state.lang;
 setLocale();
 if(device&&Object.keys(modes).includes(Phone.mode()))state.mode=Phone.mode();
@@ -65,8 +66,8 @@ const first=a=>{let ch=(fold(a.n)[0]||'#').toUpperCase();return /[A-Z]/.test(ch)
 
 const az=(a,b)=>{const x=first(a),y=first(b);return x===y?collator.compare(a.n,b.n):x==='#'?1:y==='#'?-1:x<y?-1:1};
 
-function catalog(){
- const raw=device?JSON.parse(Phone.catalog()):demo.apps;
+function catalog(raw=currentRaw){
+ currentRaw=raw;
  // Keep assignments from older versions independent of the display language.
  groupKeys=(device?categories:demo.groups).concat(state.folders);
  const names=device?categories.map((name,i)=>lang==='cs'?name:englishCategories[i]):(lang==='cs'?demo.groupsCs:demo.groups);
@@ -94,7 +95,7 @@ function row(a){
  const sub=layoutTheme()===3||q?groups[a.g]:'';
  return '<div class="row" data-app="'+a.id+'">'+btn('open:'+a.id,pic(a)+'<span class="apptext"><b>'+esc(a.n)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>','open',a.n)+star(a)+'</div>'
 }
-function tiles(a){return '<div class="tile" data-app="'+a.id+'">'+btn('open:'+a.id,pic(a)+'<span>'+esc(a.n)+'</span>','tileBody',a.n)+(fav(a)?'<i>'+icon('star',11,true)+'</i>':'')+'</div>'}
+function tiles(a,letter=''){return '<div class="tile" data-app="'+a.id+'"'+(letter?' data-letter="'+letter+'"':'')+'>'+btn('open:'+a.id,pic(a)+'<span>'+esc(a.n)+'</span>','tileBody',a.n)+(fav(a)?'<i>'+icon('star',11,true)+'</i>':'')+'</div>'}
 let expanded=false;
 function favoritesPanel(grid){
  const cols=grid?4:5,ids=favs(),hasMore=ids.length>cols;
@@ -130,20 +131,127 @@ function toggle(id){
 function alphabetical(arr){
  let c='';return arr.map((a,i)=>{const x=first(a),newGroup=c!==x;c=x;return (newGroup?'<div class="groupmark" data-letter="'+x+'">'+x+'</div>':'')+row(a,i)}).join('')
 }
+// Both the list and the four-column grid expose one anchor per initial.
+// Interpolate in *measured scroll coordinates*, not in item counts: a long
+// section or a taller theme gets the right amount of travel between letters.
+let railDrag=null,railFrame=0,railGoal=0,railLast=0,railCurrent=null,railFlash=0;
+function resetRail(){
+ if(railFrame)cancelAnimationFrame(railFrame);
+ railFrame=0;railDrag=null;railCurrent=null;
+ clearTimeout(letterTimer);clearTimeout(railFlash);$('letter').hidden=true
+}
+function railMetrics(){
+ const keys=[...abc.children],marks=[...feed.querySelectorAll('[data-letter]')];
+ if(!keys.length||keys.length!==marks.length||!abc.clientHeight)return null;
+ const edge=feed.getBoundingClientRect().top,top=feed.scrollTop;
+ const pad=v===5?7:0,rect=abc.getBoundingClientRect();
+ const points=marks.map((el,i)=>{
+  const box=keys[i].getBoundingClientRect();
+  return {el,key:keys[i],letter:el.dataset.letter,y:box.top+box.height/2,offset:top+el.getBoundingClientRect().top-edge-pad}
+ });
+ // Keep even the last initial reachable at the top. Only add the missing
+ // space below the final row, leaving normal grid column counts unchanged.
+ const tail=feed.querySelector('.railTail');
+ if(tail){
+  const end=top+tail.getBoundingClientRect().top-edge+parseFloat(getComputedStyle(feed).paddingBottom);
+  const height=Math.max(0,Math.ceil(feed.clientHeight+points[points.length-1].offset-end));
+  if(tail.offsetHeight!==height)tail.style.height=height+'px'
+ }
+ return {points,top:rect.top,bottom:rect.bottom}
+}
+function railLabel(point,stay){
+ if(!point)return;
+ if(railCurrent!==point.key){
+  if(railCurrent)railCurrent.removeAttribute('aria-current');
+  railCurrent=point.key;railCurrent.setAttribute('aria-current','true')
+ }
+ const badge=$('letter');
+ if(badge.textContent!==point.letter)badge.textContent=point.letter;
+ badge.hidden=false;clearTimeout(letterTimer);
+ if(!stay)letterTimer=setTimeout(()=>{
+  badge.hidden=true;if(railCurrent)railCurrent.removeAttribute('aria-current');railCurrent=null
+ },520)
+}
 function jump(l,preview=true){
- const marker=feed.querySelector('[data-letter="'+l+'"]');if(!marker)return;
- feed.scrollTop+=marker.getBoundingClientRect().top-feed.getBoundingClientRect().top;
- if(preview){$('letter').textContent=l;$('letter').hidden=false;clearTimeout(letterTimer);letterTimer=setTimeout(()=>$('letter').hidden=true,480)}
+ const m=railMetrics(),point=m?.points.find(p=>p.letter===l);
+ if(!point)return;
+ cancelAnimationFrame(railFrame);railFrame=0;
+ feed.scrollTop=point.offset;
+ if(preview)railLabel(point,false);
+ if(v===5){
+  const old=feed.querySelector('.railHit');
+  if(old)old.classList.remove('railHit');
+  clearTimeout(railFlash);point.el.classList.add('railHit');
+  railFlash=setTimeout(()=>point.el.classList.remove('railHit'),760)
+ }
 }
-let dragging=false;
-function onSlide(e){
- if(!abc.children.length)return;
- const rect=abc.getBoundingClientRect(),y=Math.max(0,Math.min(rect.height-.01,e.clientY-rect.top));
- const key=abc.children[Math.floor(y/rect.height*abc.children.length)];if(key)jump(key.textContent);
+function railAt(layout,y){
+ const a=layout.points;
+ if(y<=a[0].y){
+  const part=clamp((y-layout.top)/Math.max(1,a[0].y-layout.top),0,1);
+  return {point:a[0],offset:a[0].offset*part}
+ }
+ for(let i=1;i<a.length;i++){
+  const p=a[i-1],q=a[i];if(y>q.y)continue;
+  const u=clamp((y-p.y)/Math.max(1,q.y-p.y),0,1);
+  return {point:u<.5?p:q,offset:p.offset+(q.offset-p.offset)*u}
+ }
+ const last=a[a.length-1];return {point:last,offset:last.offset}
 }
-abc.addEventListener('pointerdown',e=>{dragging=true;abc.setPointerCapture(e.pointerId);onSlide(e)});
-abc.addEventListener('pointermove',e=>{if(dragging)onSlide(e)});
-abc.addEventListener('lostpointercapture',()=>dragging=false);
+function scrollRailFrame(time){
+ railFrame=0;
+ const dt=clamp(time-railLast,1,55),delta=railGoal-feed.scrollTop;
+ railLast=time;
+ // A short time-based filter fills the gaps between input samples without
+ // introducing snaps at letter boundaries or a fling when the finger lifts.
+ if(Math.abs(delta)<1.4||motionReduced()){feed.scrollTop=railGoal;return}
+ const step=delta*(1-Math.exp(-dt/31));
+ feed.scrollTop+=Math.sign(delta)*Math.max(1,Math.abs(step));
+ railFrame=requestAnimationFrame(scrollRailFrame)
+}
+function trackRail(y){
+ const r=railDrag,ref=railAt(r.layout,y);
+ r.point=ref.point;railLabel(ref.point,true);
+ railGoal=clamp(ref.offset,0,Math.max(0,feed.scrollHeight-feed.clientHeight));
+ if(!railFrame){
+  railLast=performance.now()-8;
+  railFrame=requestAnimationFrame(scrollRailFrame)
+ }
+}
+function endRail(e,cancel=false){
+ const r=railDrag;if(!r||e&&e.pointerId!==r.pid)return;
+ if(cancel){
+  cancelAnimationFrame(railFrame);railFrame=0;
+  $('letter').hidden=true;if(railCurrent)railCurrent.removeAttribute('aria-current');railCurrent=null
+ }else if(r.sliding){
+  if(e&&e.clientY!==r.y)trackRail(e.clientY);
+  railLabel(r.point,false)
+ }else jump(r.point.letter);
+ railDrag=null;abc.classList.remove('scrubbing');
+ if(abc.hasPointerCapture(r.pid))abc.releasePointerCapture(r.pid);
+ holdCatalog(190)
+}
+abc.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!e.isPrimary||railDrag||modal||!popup.hidden)return;
+ const m=railMetrics();if(!m)return;
+ e.preventDefault();cancelAnimationFrame(railFrame);railFrame=0;
+ const point=m.points.find(p=>p.key===e.target.closest('.abcKey'))||railAt(m,e.clientY).point;
+ railDrag={pid:e.pointerId,layout:m,y0:e.clientY,y:e.clientY,point,sliding:false};
+ abc.setPointerCapture(e.pointerId);abc.classList.add('scrubbing');railLabel(point,true)
+});
+abc.addEventListener('pointermove',e=>{
+ const r=railDrag;if(!r||e.pointerId!==r.pid)return;
+ if(!r.sliding&&Math.abs(e.clientY-r.y0)<3)return;
+ r.sliding=true;r.y=e.clientY;trackRail(r.y)
+});
+abc.addEventListener('pointerup',e=>endRail(e));
+abc.addEventListener('pointercancel',e=>endRail(e,true));
+abc.addEventListener('lostpointercapture',e=>{if(e.target===abc)endRail(e,true)});
+abc.addEventListener('click',e=>{if(e.detail){e.preventDefault();e.stopPropagation()}},true);
+window.addEventListener('blur',()=>endRail(null,true));
+window.addEventListener('resize',()=>{endRail(null,true);if(abc.childElementCount)railMetrics()});
+feed.addEventListener('pointerdown',()=>{cancelAnimationFrame(railFrame);railFrame=0},{passive:true});
+feed.addEventListener('wheel',()=>{cancelAnimationFrame(railFrame);railFrame=0},{passive:true});
 function modalShow(name,inside,type='options'){
  if($('shade').hidden)prevFocus=document.activeElement;
  for(const n of [head,foot,$('bodypane')])n.inert=true;
@@ -152,9 +260,10 @@ function modalShow(name,inside,type='options'){
  hydrate(sheet);sheet.scrollTop=0;sheet.focus({preventScroll:true});$('snack').hidden=true
 }
 function hideSheet(){
+ $('shade').classList.remove('launching');
  if(editor)finishPaint(false);
  for(const n of [head,foot,$('bodypane')])n.inert=false;
- modal=null;$('shade').hidden=true;sheet.textContent='';if(prevFocus&&prevFocus.isConnected)prevFocus.focus({preventScroll:true});prevFocus=null
+ modal=null;queueCatalog();$('shade').hidden=true;sheet.textContent='';if(prevFocus&&prevFocus.isConnected)prevFocus.focus({preventScroll:true});prevFocus=null
 }
 
 function current(){
@@ -344,6 +453,7 @@ function render(keep=false){
  let actions=(h&&!searching?ib('search','search',tr("Hledat aplikaci","Search apps")):'')+ib('folders','folder',tr("Složky","Folders"))+ib('widgets','widgets',tr("Widgety na plochu","Home screen widgets"))+ib('settings','sliders',tr("Vzhled a nastavení","Appearance and settings"));
  if(group>=0)actions=ib('back','close',tr("Zpět na aplikace","Back to apps"))+ib('settings','sliders',tr("Vzhled a nastavení","Appearance and settings"));
  head.innerHTML=header(title,actions)+(!h||searching||group>=0?search(tr("Hledat aplikace a složky","Search apps and folders")):'');
+ if(h&&group<0&&!searching)head.insertAdjacentHTML('beforeend',sortBar());
  foot.innerHTML=tr("<nav class=\"tabs\" aria-label=\"Zobrazení\">","<nav class=\"tabs\" aria-label=\"Views\">")+Object.keys(modes).map(m=>{
   const sel=state.mode===m;
   return btn('mode:'+m,icon(m,22)+'<span>'+modes[m]+'</span>','navbutton'+(sel?' sel':''),'','aria-pressed="'+sel+'"')
@@ -352,6 +462,7 @@ function render(keep=false){
  body(keep);
 }
 function body(keep=false){
+ resetRail();
  const y=keep?feed.scrollTop:0, home=group<0&&tab==='all'&&!q, comb=v===11&&home&&apps.length;
  area.hidden=!comb;feed.hidden=!!comb;abc.className='';abc.textContent='';$('letter').hidden=true;
  if(comb){
@@ -360,16 +471,17 @@ function body(keep=false){
    else scene.dispatchEvent(new Event('redraw'));
    return
  }
- const arr=current(),grid=v===5, indexed=v===1&&home&&arr.length>0;
+ const arr=current(),grid=v===5, indexed=(v===1||grid)&&home&&arr.length>0;
  let html=home&&apps.length?favoritesPanel(grid):'';
  let label=q?tr("Výsledky","Results"):group>=0?tr("Ve složce","In this folder"):tr("Všechny aplikace","All apps");
  html+=heading(label+count(arr.length),ib('sort','sort',state.desc?tr("Řadit od A do Z","Sort A to Z"):tr("Řadit od Z do A","Sort Z to A")),'results'+(state.desc?' reverse':''));
  if(!arr.length){
   html+='<div class="empty">'+icon(q?'search':'grid',35)+'<b>'+(q?tr("Nic jsem nenašel","No results"):tr("Žádné aplikace","No apps"))+'</b><p>'+(q?tr("Zkus kratší část názvu.","Try a shorter search term."):tr("Tady se zobrazí dostupné aplikace.","Available apps will appear here."))+'</p>'+(q?btn('clear',tr("Vymazat hledání","Clear search"),'primary'):'')+'</div>'
- }else if(grid)html+='<div class="tilegrid">'+arr.map(tiles).join('')+'</div>';
+ }else if(grid)html+='<div class="tilegrid">'+arr.map((a,i)=>tiles(a,indexed&&(!i||first(a)!==first(arr[i-1]))?first(a):'')).join('')+'</div>';
  else html+='<div class="rows">'+(indexed?alphabetical(arr):arr.map(row).join(''))+'</div>';
- feed.className=indexed?'indexed':'';feed.innerHTML=html;hydrate(feed);sizePanel();feed.scrollTop=y;
- if(indexed){abc.className='visible';abc.innerHTML=Array.from(new Set(arr.map(first))).map(x=>btn('letter:'+x,x,'abcKey',tr("Písmeno ","Letter ")+x)).join('')}
+ feed.className=indexed?'indexed':'';feed.innerHTML=html+(indexed?'<div class="railTail" aria-hidden="true"></div>':'');hydrate(feed);sizePanel();
+ if(indexed){abc.className='visible';abc.innerHTML=Array.from(new Set(arr.map(first))).map(x=>btn('letter:'+x,x,'abcKey',tr("Písmeno ","Letter ")+x)).join('');railMetrics()}
+ feed.scrollTop=y;
 }
 function folders(id){
  const edit=get(id);
@@ -453,14 +565,78 @@ function widgets(){
  tr("<h4>Tři tlačítka <small>2 × 1</small></h4><div class=\"wline\">","<h4>Three buttons <small>2 × 1</small></h4><div class=\"wline\">")+widgetRow()+action('trio')+'</div><p class="meta">'+(device?tr("Widget najdeš také podržením volného místa na ploše v nabídce Widgety → Rozcestník.","You can also touch and hold an empty spot on your home screen and select Widgets → Rozcestník."):tr("V Androidu můžeš přidat každý widget zvlášť. Pořadí tlačítek je Plástve, Abeceda a Dlaždice.","On Android, you can add each widget separately. The buttons appear in the order Honeycomb, A–Z and Grid."))+'</p>','widgets')
 }
 function clearFilters(){tab='all';q='';searching=false;group=-1}
+window.centerHoney=function(animate=false){
+ if(state.mode==='honey'&&!area.hidden)scene.dispatchEvent(new CustomEvent('overview',{detail:animate}))
+};
 window.openMode=function(m){
  if(!Object.keys(modes).includes(m))return;
  if(press)endPress(null,true);if(!popup.hidden)dismissMenu();
  if(modal)hideSheet();
+ const repeat=m==='honey'&&state.mode==='honey'&&!area.hidden&&!searching&&group<0;
  clearFilters();state.mode=m;save();render();
- if(m==='honey'&&apps.length)scene.dispatchEvent(new Event('center'))
+ if(m==='honey')window.centerHoney(repeat);
+
 };
-window.refreshApps=function(){if(press)endPress(null,true);if(!popup.hidden)dismissMenu();if(modal)hideSheet();catalog();if(group>=groups.length)group=-1;render(true)};
+// An immutable catalog snapshot is prepared offscreen. Newer scans supersede
+// older ones. Idle notifications, not a repeating timer, drive the final swap.
+let currentRaw=[],pendingCatalog=null,catalogTimer=0,quietUntil=0;
+const fingers=new Set();
+function getCatalog(){
+ const raw=device?JSON.parse(Phone.catalog()):demo.apps;
+ // Multiple launcher components may use the same label. Only identical IDs
+ // refer to the same entry. Keep the latest version in a repeated snapshot.
+ return Array.from(new Map(raw.map(a=>[a.id,a])).values())
+}
+function sameCatalog(a,b){
+ return a.length===b.length&&a.every((x,i)=>{
+  const y=b[i];
+  return x.id===y.id&&x.n===y.n&&x.p===y.p&&x.img===y.img&&x.cat===y.cat&&x.g===y.g&&x.alt===y.alt
+ })
+}
+function holdCatalog(ms=130){quietUntil=performance.now()+ms;queueCatalog()}
+function queueCatalog(){
+ if(!pendingCatalog?.ready)return;
+ clearTimeout(catalogTimer);
+ if(fingers.size||press||modal||!popup.hidden||document.hidden)return;
+ catalogTimer=setTimeout(commitCatalog,Math.max(0,quietUntil-performance.now())+24)
+}
+function commitCatalog(){
+ const job=pendingCatalog;
+ if(!job?.ready)return;
+ if(fingers.size||press||modal||!popup.hidden||document.hidden||performance.now()<quietUntil){queueCatalog();return}
+ pendingCatalog=null;
+ const nextImages=new Set(job.items.map(a=>a.img));
+ for(const key of chromaCache.keys())if(!nextImages.has(key))chromaCache.delete(key);
+ catalog(job.items);
+ if(sceneDispose){sceneDispose();sceneDispose=null;scene.textContent=''}
+ if(group>=groups.length){clearFilters();render(true)}
+ else body(true); // keep search focus, scroll position and current view
+ if(job.notice)showToast(job.notice)
+}
+window.refreshApps=function(notice){
+ const items=getCatalog();
+ if(pendingCatalog&&sameCatalog(items,pendingCatalog.items))return;
+ if(sameCatalog(items,currentRaw)){pendingCatalog=null;clearTimeout(catalogTimer);return}
+ const job=pendingCatalog={items,ready:false,notice:typeof notice==='string'?notice:''};
+ const ready=()=>{if(pendingCatalog===job){job.ready=true;queueCatalog()}};
+ if(state.mode==='honey'||chromaCache.size)inspectColors(items).then(ready,ready);
+ else ready()
+};
+function applyAssignment(){
+ if(modal)hideSheet();
+ catalog(currentRaw);body(true);queueCatalog()
+}
+document.addEventListener('pointerdown',e=>fingers.add(e.pointerId),true);
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+ fingers.delete(e.pointerId);holdCatalog(180)
+},true);
+feed.addEventListener('scroll',()=>holdCatalog(),{passive:true});
+window.addEventListener('blur',()=>{fingers.clear();holdCatalog()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)fingers.clear();
+ else queueCatalog()
+});
+
 window.goBack=function(){
  if(press){endPress(null,true);return true}
  if(!popup.hidden){dismissMenu(true);return true}
@@ -473,13 +649,19 @@ window.goBack=function(){
 };
 function launch(id){
  const a=get(id);if(!a)return;
- if(!device){showToast(a.n+tr(" · Ukázka spuštění"," · Launch preview"));return}
+ if(!device){
+  $('shade').classList.add('launching');
+  const label=state.mode==='honey'?tr('Zpět do Pláství','Back to Honeycomb'):tr('Zpět na aplikace','Back to apps');
+  modalShow(tr('Ukázka spuštění','Launch preview'),'<div class="launchPreview">'+pic(a)+'<h3>'+esc(a.n)+'</h3><p>'+tr('V telefonu by se teď otevřela tato aplikace.','On your phone this app would now open.')+'</p>'+btn('close',icon('arrow',18)+label,'launchBack')+'</div>','launch');
+  return
+ }
  if(!Phone.launch(id))showToast(tr("Aplikaci nelze otevřít.","Can’t open this app."))
 }
 function act(action){
  const [kind,p,t]=action.split(':'),id=Number(p);
  switch(kind){
  case 'mode':case 'simulate':window.openMode(p);break;
+ case 'honeySort':changeHoneySort(p);break;
  case 'expand':expandFavorites();break;
  case 'back':window.goBack();break;
  case 'paintSection':selectSection(p);break;
@@ -498,12 +680,12 @@ function act(action){
  case 'folderFor':folders(id);break;
 
  case 'group':hideSheet();clearFilters();group=id;render();break;
- case 'assign':state.assigned[id]=groupKeys[+t];save();window.refreshApps();break;
- case 'defaultFolder':delete state.assigned[id];save();window.refreshApps();break;
+ case 'assign':state.assigned[id]=groupKeys[+t];save();applyAssignment();break;
+ case 'defaultFolder':delete state.assigned[id];save();applyAssignment();break;
  case 'newFolder':{
    const name=$('folderName').value.trim();if(!name){$('folderName').focus();break}
    const old=groups.find(n=>fold(n)===fold(name));if(!old)state.folders.push(name);
-   state.assigned[id]=old?groupKeys[groups.indexOf(old)]:name;save();window.refreshApps();break
+   state.assigned[id]=old?groupKeys[groups.indexOf(old)]:name;save();applyAssignment();break
  }
  case 'search':searching=!searching;if(!searching)q='';render();if(searching)$('query').focus();break;
  case 'clear':q='';if(v===11&&searching){searching=false;render()}else{const field=$('query');field.value='';field.focus();head.querySelector('.clear').hidden=true;body()}break;
@@ -511,7 +693,7 @@ function act(action){
  case 'favorite':toggle(id);break;
  case 'letter':jump(p);break;
  case 'sort':state.desc=!state.desc;save();body();break;
- case 'restart':if(!device){if(modal)hideSheet();state=prefs();syncMotion();expanded=false;save();clearFilters();catalog();render()}break;
+ case 'restart':if(!device){if(modal)hideSheet();state=prefs();Object.assign(honeyView,{x:0,y:0,z:1,auto:true});Object.assign(wheelView,{x:0,y:0,z:1,auto:true});syncMotion();expanded=false;save();clearFilters();catalog();render()}break;
  }
 }
 // The menu stays open on release. Moving a held favorite changes the gesture into a drag.
@@ -519,7 +701,7 @@ let press=null,menuTarget=null,skip=false;
 const popup=$('quickMenu');
 function dismissMenu(focus=false){
  if(menuTarget){menuTarget.classList.remove('holding');if(focus&&menuTarget.isConnected)menuTarget.focus({preventScroll:true})}
- menuTarget=null;popup.hidden=true;popup.textContent=''
+ menuTarget=null;popup.hidden=true;popup.textContent='';queueCatalog()
 }
 function showMenu(button){
  const id=+button.dataset.act.split(':')[1],a=get(id);if(!a)return;
@@ -591,7 +773,7 @@ function dragTo(g){
 function endPress(e,cancel=false){
  const g=press;if(!g||e&&g.pid!==e.pointerId)return;
  clearTimeout(g.timer);press=null;
- if(g.button.hasPointerCapture(g.pid))g.button.releasePointerCapture(g.pid);
+ if(g.pin&&g.button.hasPointerCapture(g.pid))g.button.releasePointerCapture(g.pid);
  if(g.dragging){
   cancelAnimationFrame(g.frame);g.ghost.remove();$('screen').classList.remove('reordering');
   if(!cancel&&g.ok){
@@ -608,10 +790,37 @@ function endPress(e,cancel=false){
   skip=true;if(cancel)dismissMenu();else if(!popup.hidden)popup.querySelector('.quickAction').focus({preventScroll:true})
  }
 }
+// Some WebViews drop the compatibility click immediately after a cancelled
+// touch or pinch. Handle a stationary primary tap on release, exactly once.
+let directTap=null,handledTouch=false;
+document.addEventListener('pointerdown',e=>{
+ handledTouch=false;directTap=null;
+ if(e.pointerType!=='touch'||!e.isPrimary||e.button!==0||modal||!popup.hidden)return;
+ const b=e.target.closest('.cell,.navbutton,.sortChoice');
+ if(!b||b.disabled)return;
+ directTap={b,pid:e.pointerId,x:e.clientX,y:e.clientY}
+},true);
+document.addEventListener('pointermove',e=>{
+ const t=directTap;
+ if(t&&e.pointerId===t.pid&&Math.hypot(e.clientX-t.x,e.clientY-t.y)>panSlop)directTap=null
+},true);
+document.addEventListener('pointercancel',()=>{directTap=null},true);
+window.addEventListener('blur',()=>{directTap=null;handledTouch=false});
+document.addEventListener('pointerup',e=>{
+ const t=directTap;directTap=null;
+ if(!t||e.pointerId!==t.pid||e.defaultPrevented||!t.b.isConnected||skip||modal||!popup.hidden)return;
+ if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>panSlop||!t.b.contains(e.target))return;
+ handledTouch=true;t.b.click()
+});
+document.addEventListener('click',e=>{
+ if(handledTouch&&e.isTrusted&&e.detail>0){
+  handledTouch=false;e.preventDefault();e.stopImmediatePropagation()
+ }
+},true);
 document.addEventListener('pointerdown',e=>{
  if(!e.isPrimary){endPress(null,true);return}
  if(press)endPress(null,true);skip=false;
- if(!popup.hidden){if(!popup.contains(e.target))dismissMenu();return}
+ if(!popup.hidden){if(!popup.contains(e.target)){dismissMenu();skip=true}return}
  if(e.button!==0||modal)return;
  const b=e.target.closest('[data-act^="open:"]');if(!b)return;
  const pin=b.classList.contains('pin'),g=press={button:b,id:+b.dataset.act.slice(5),pin,pid:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,scroll:feed.scrollTop};
@@ -629,7 +838,7 @@ document.addEventListener('pointermove',e=>{
   if(g.pin&&dist>7){startDrag(g);dragTo(g)}
   return
  }
- if(g.scrolling||dist>7){
+ if(g.scrolling||dist>panSlop){
   clearTimeout(g.timer);skip=true;
   if(g.pin){g.scrolling=true;feed.scrollTop=g.scroll+g.y0-g.y}
   else endPress(e)
@@ -668,47 +877,510 @@ document.addEventListener('keydown',e=>{
  }
  if(e.key==='Enter'&&e.target===$('query'))e.target.blur()
 });
+// Read the pixels actually visible inside each circular launcher icon. OKLab
+// separates perceived lightness from hue. Transparent corners and white lettering
+// should not overpower the color of the icon or the mark on a white tile.
+const chromaCache=new Map();
+const radians=Math.PI*2;
+const linearLight=Float64Array.from({length:256},(_,i)=>{
+ const s=i/255;return s<=.04045?s/12.92:Math.pow((s+.055)/1.055,2.4)
+});
+function dominantColor(data,n){
+ const bins=Array.from({length:36},()=>({w:0,a:0,b:0,L:0}));
+ let total=0,lightness=0,foreground=0,ink=0,white=0,black=0;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=4*(y*n+x),alpha=data[i+3]/255;
+  if(alpha<.25||((x+.5)/n-.5)**2+((y+.5)/n-.5)**2>.224)continue;
+  const r=linearLight[data[i]],g=linearLight[data[i+1]],b=linearLight[data[i+2]];
+  const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b);
+  const m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b);
+  const s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+  const L=.2104542553*l+.793617785*m-.0040720468*s;
+  const A=1.9779984951*l-2.428592205*m+.4505937099*s;
+  const B=.0259040371*l+.7827717662*m-.808675766*s;
+  const C=Math.hypot(A,B);
+  total+=alpha;lightness+=L*alpha;
+  if(C<.046){if(L>.86)white+=alpha;if(L<.34)black+=alpha;continue}
+  const angle=(Math.atan2(B,A)/radians+1)%1;
+  const bin=bins[Math.round(36*angle)%36];
+  const w=alpha*Math.min(1,(C-.027)/.105);
+  bin.w+=w;bin.a+=A*w;bin.b+=B*w;bin.L+=L*w;
+  foreground+=w;ink+=alpha
+ }
+ if(!total)return {h:-1,L:.5,C:0,tone:.5};
+ const tone=lightness/total;
+ // Smooth adjacent hue bins so gradients and reds across 0° stay together.
+ let best=-1,winning;
+ for(let j=0;j<36;j++){
+  const sum={w:0,a:0,b:0,L:0};
+  for(let k=-3;k<=3;k++){
+   const f=[1,.94,.62,.24][Math.abs(k)],b=bins[(j+k+36)%36];
+   for(const c of ['w','a','b','L'])sum[c]+=b[c]*f
+  }
+  if(sum.w>best){best=sum.w;winning=sum}
+ }
+ const share=best/total;
+ if(share<.058||ink/total<.105||foreground/total<.077||(black/total>.62&&share<.24))
+  return {h:-1,L:tone,C:0,tone};
+ const h=(360+Math.atan2(winning.b,winning.a)*360/radians)%360;
+ const C=Math.hypot(winning.a,winning.b)/winning.w;
+ return {h,L:winning.L/winning.w,C,tone,share,white:white/total,black:black/total}
+}
+const readingImages=new Map();
+async function inspectColors(entries){
+ const canvas=document.createElement('canvas'),n=32;
+ canvas.width=canvas.height=n;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ const missing=entries.filter(a=>!chromaCache.has(a.img));
+ for(let base=0;base<missing.length;base+=12){
+  await Promise.all(missing.slice(base,base+12).map(async a=>{
+   if(chromaCache.has(a.img))return;
+   if(readingImages.has(a.img))return readingImages.get(a.img);
+   const task=(async()=>{
+   const img=new Image();
+   try{
+    await new Promise((ok,fail)=>{img.onload=ok;img.onerror=fail;img.src=a.img});
+    ctx.clearRect(0,0,n,n);ctx.drawImage(img,0,0,n,n);
+    const pixels=ctx.getImageData(0,0,n,n).data;
+    chromaCache.set(a.img,{...dominantColor(pixels,n),wheel:wheelSample(pixels,n)})
+   }catch{
+    // A missing or unreadable image still keeps its original, tappable slot.
+    chromaCache.set(a.img,{h:-1,L:.5,C:0,tone:.5,missing:true})
+   }
+   })();
+   readingImages.set(a.img,task);
+   try{await task}finally{readingImages.delete(a.img)}
+  }));
+  if(base+12<missing.length)await new Promise(r=>setTimeout(r,0))
+ }
+}
+function colorLayout(entries,spots){
+ // Each family takes precisely as many adjacent angular slots as it has apps.
+ // Neutral icons form a light-to-dark arc along the rim. Saturated colors sit
+ // nearer the middle and pale or dark variations sit farther out.
+ const families=Array.from({length:24},()=>[]),neutral=[];
+ for(const a of entries){
+  const c=chromaCache.get(a.img);
+  if(!c||c.h<0)neutral.push(a);
+  else families[Math.floor(((c.h+360-7.5)%360)/15)].push(a)
+ }
+ const angle=p=>(Math.atan2(p.x,-p.y)/radians+1.079)%1;
+ const order=(a,b)=>angle(a)-angle(b)||a.d-b.d||a.index-b.index;
+ const slots=spots.slice(0,entries.length-neutral.length).sort(order);
+ const outer=spots.slice(slots.length).sort(order);
+ const result=new Array(entries.length),of=a=>chromaCache.get(a.img);
+ const stable=(a,b)=>a.id-b.id;
+ neutral.sort((a,b)=>(of(b)?.tone??.5)-(of(a)?.tone??.5)||stable(a,b));
+ outer.forEach((s,i)=>result[s.index]=neutral[i]);
+ let start=0;
+ for(const group of families){
+  const zone=slots.slice(start,start+group.length).sort((a,b)=>a.d-b.d||order(a,b));
+  start+=group.length;
+  const intensity=c=>.54*c.share+1.15*c.C-.24*Math.abs(.65-c.tone)-.09*c.white-.12*c.black;
+  group.sort((a,b)=>intensity(of(b))-intensity(of(a))||stable(a,b));
+  zone.forEach((s,i)=>result[s.index]=group[i])
+ }
+ return result
+}
+// HSV wheel. Pixels are read from the same clipped bitmap as the previous
+// algorithm, not from labels, package names, category IDs or a preset table.
+function wheelSample(data,n){
+ const bins=Array.from({length:36},()=>[0,0,0,0,0]);
+ let weight=0,luma=0,chroma=0;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=4*(y*n+x),a=data[i+3]/255;
+  if(a<.25||((x+.5)/n-.5)**2+((y+.5)/n-.5)**2>.224)continue;
+  const r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255;
+  const v=Math.max(r,g,b),d=v-Math.min(r,g,b);
+  weight+=a;luma+=a*(.2126*r+.7152*g+.0722*b);
+  if(d<.045||v<.09)continue;
+  const h=((v===r?(g-b)/d:v===g?(b-r)/d+2:(r-g)/d+4)+6)%6;
+  const bin=bins[Math.round(h*6)%36],theta=h*Math.PI/3;
+  const w=a*d*Math.sqrt(v);
+  bin[0]+=w;bin[1]+=w*Math.sin(theta);bin[2]+=w*Math.cos(theta);
+  bin[3]+=w*d/v;bin[4]+=w*v;chroma+=a*d
+ }
+ let peak=[0,0,0,0,0];
+ for(let i=0;i<36;i++){
+  const sum=[0,0,0,0,0];
+  for(let k=-3;k<=3;k++){
+   const bin=bins[(i+k+36)%36],f=[1,.94,.58,.2][Math.abs(k)];
+   for(let j=0;j<5;j++)sum[j]+=f*bin[j]
+  }
+  if(sum[0]>peak[0])peak=sum
+ }
+ const L=weight?luma/weight:.5;
+ if(!weight||peak[0]/weight<.026||chroma/weight<.048)return {angle:0,s:0,L};
+ // A colored mark on a white tile retains its hue, with reduced radial strength.
+ const h=(Math.atan2(peak[1],peak[2])+radians)%radians;
+ const purity=peak[3]/peak[0],value=peak[4]/peak[0];
+ const coverage=Math.min(1,peak[0]/weight/Math.max(.05,purity*value*Math.sqrt(value)));
+ const s=purity*(.32+.68*Math.sqrt(coverage))*(.74+.26*value);
+ return {angle:h,s:clamp(s,0,1),L}
+}
+// The original layouts use a taller ellipse. The wheel has circular shells
+// cut from the same hexagonal lattice. Space a partial last shell evenly.
+function wheelSlots(n){
+ if(!n)return [];
+ const r=Math.ceil(Math.sqrt(n))+1,points=[];
+ for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+  const x=j+.5*(i%2),y=i*Math.sqrt(3)/2;
+  const d2=Math.round(x*x+y*y),angle=(Math.atan2(x,-y)+radians)%radians;
+  points.push({x,y,d:Math.sqrt(d2),angle})
+ }
+ points.sort((a,b)=>a.d-b.d||a.angle-b.angle);
+ const outer=points[n-1].d,result=points.filter(p=>p.d<outer);
+ const rim=points.filter(p=>p.d===outer),need=n-result.length;
+ for(let k=0;k<need;k++)result.push(rim[Math.floor(k*rim.length/need)]);
+ return result
+}
+// Shortest augmenting paths for minimum-cost one-to-one assignment. This
+// resolves collisions between icons targeting the same point on the disk.
+function minimumAssignment(cost){
+ const n=cost.length,u=new Float64Array(n+1),v=new Float64Array(n+1);
+ const matched=new Int32Array(n+1),from=new Int32Array(n+1);
+ const distance=new Float64Array(n+1),seen=new Uint8Array(n+1);
+ for(let i=1;i<=n;i++){
+  matched[0]=i;let col=0;distance.fill(Infinity);seen.fill(0);
+  do{
+   seen[col]=1;
+   const row=matched[col],c=cost[row-1];
+   let delta=Infinity,next=0;
+   for(let j=1;j<=n;j++)if(!seen[j]){
+    const d=c[j-1]-u[row]-v[j];
+    if(d<distance[j]){distance[j]=d;from[j]=col}
+    if(distance[j]<delta){delta=distance[j];next=j}
+   }
+   for(let j=0;j<=n;j++){
+    if(seen[j]){u[matched[j]]+=delta;v[j]-=delta}
+    else distance[j]-=delta
+   }
+   col=next
+  }while(matched[col]);
+  do{const prev=from[col];matched[col]=matched[prev];col=prev}while(col)
+ }
+ return Array.from(matched.subarray(1),row=>row-1)
+}
+function colorWheelLayout(entries,slots){
+ const items=entries.map(a=>({a,...(chromaCache.get(a.img)?.wheel||{angle:0,s:0,L:.5})}));
+ // Image data breaks color ties reproducibly even if Android enumerates the
+ // same apps in a different order. Exact copies are visually interchangeable.
+ items.sort((a,b)=>a.s-b.s||b.L-a.L||a.angle-b.angle||(a.a.img<b.a.img?-1:a.a.img>b.a.img?1:0));
+ const neutral=items.filter(c=>!c.s),color=items.slice(neutral.length);
+ const result=neutral.map(c=>c.a);
+ if(!color.length)return result;
+ const radius=slots[slots.length-1].d||1;
+ // Blend absolute saturation and its rank. The rank makes use of all rings
+ // even in catalogs with few pastels. Equal saturation gets equal target radii.
+ for(let k=0,end;k<color.length;k=end){
+  end=k+1;
+  while(end<color.length&&Math.abs(color[end].s-color[k].s)<.00001)end++;
+  const quantile=(neutral.length+(k+end)/2)/entries.length;
+  for(let j=k;j<end;j++)color[j].radius=.68*Math.sqrt(quantile)+.32*color[j].s
+ }
+ const cells=slots.slice(neutral.length);
+ function place(rows,points){
+  // Bound memory use for very large catalogs by partitioning angularly.
+  if(rows.length>360){
+   const byHue=(a,b)=>a.angle-b.angle;
+   rows.sort(byHue);points.sort(byHue);
+   const m=rows.length>>1;
+   place(rows.slice(0,m),points.slice(0,m));place(rows.slice(m),points.slice(m));return
+  }
+  const costs=rows.map(c=>Float64Array.from(points,p=>{
+   const r=p.d/radius,dr=r-c.radius;
+   // Chord distance is periodic. Red at 359° is adjacent to red at 1°.
+   const angular=p.d?2*(1-Math.cos(p.angle-c.angle)):0;
+   return 1.65*dr*dr+angular*(.22+.78*r*r)*(.27+.73*c.s)
+  }));
+  const assignment=minimumAssignment(costs);
+  points.forEach((p,i)=>{result[p.index]=rows[assignment[i]].a})
+ }
+ cells.forEach((p,i)=>p.index=neutral.length+i);
+ place(color,cells);return result
+}
+function sortBar(){
+ const options=[
+  ['original',icon('honey',17),tr('Původní','Original')],
+  ['color','<i class="swatchStack" aria-hidden="true"></i>',tr('Podle barev','By color')],
+  ['wheel','<i class="hueRing" aria-hidden="true"></i>',tr('Barevný kruh','Color wheel')]
+ ];
+ return '<div class="honeySort" role="group" aria-label="'+tr('Řazení pláství','Honeycomb order')+'">'+
+  options.map(([key,svg,label])=>btn('honeySort:'+key,svg+'<span>'+label+'</span>','sortChoice','','aria-pressed="'+(state.honeySort===key)+'"')).join('')+'</div>'
+}
+function changeHoneySort(type){
+ if(!['original','color','wheel'].includes(type))return;
+ if(state.honeySort===type){window.centerHoney(true);return}
+ state.honeySort=type;save();
+ for(const button of head.querySelectorAll('.sortChoice'))button.setAttribute('aria-pressed',String(button.dataset.act==='honeySort:'+type));
+ scene.dispatchEvent(new Event('orderchange'))
+}
+
+// Automatic framing is reserved for entry and explicit overview requests.
+// A dragged or pinched field keeps its continuous coordinates during refresh.
+const honeyView={x:0,y:0,z:1,auto:true},wheelView={x:0,y:0,z:1,auto:true};
+const panSlop=7;
 function mountScene(el){
- el.innerHTML='<div class="honey"></div><button class="hreset">'+icon('reset',16)+tr(" Vrátit na střed</button><div class=\"hextrack\"><button class=\"scbtn\" data-zoom=\"-1\" aria-label=\"Oddálit\">"," Recenter</button><div class=\"hextrack\"><button class=\"scbtn\" data-zoom=\"-1\" aria-label=\"Zoom out\">")+icon('minus')+tr("</button><button class=\"hexsel\"></button><button data-zoom=\"1\" class=\"scbtn\" aria-label=\"Přiblížit\">","</button><button class=\"hexsel\"></button><button data-zoom=\"1\" class=\"scbtn\" aria-label=\"Zoom in\">")+icon('plus')+'</button></div>';
- const area=el.querySelector('.honey'),sel=el.querySelector('.hexsel'),spots=[],touch=new Map();
- let x=0,y=0,z=1,selected=0,start=null,pan=false,raf=0,all=[];
+ el.innerHTML='<div class="honey" role="group" aria-label="'+tr('Plástve aplikací','App honeycomb')+'"></div>';
+ const field=el.firstChild,spots=[],pointers=new Map(),disk=wheelSlots(apps.length);
+ const diskRadius=disk.length?disk[disk.length-1].d:0;
+ const guide=document.createElement('i');guide.className='wheelGuide';guide.ariaHidden='true';guide.hidden=true;field.append(guide);
+ let view=honeyView,wheelApps=null;
  const span=Math.ceil(Math.sqrt(apps.length)*.8)+2;
- for(let r=-span;r<=span;r++)for(let c=-span;c<=span;c++){const u=c+(r%2)*.5,v=r*.866;spots.push({x:u,y:v,d:Math.hypot(u,v*.83)})}
- spots.sort((a,b)=>a.d-b.d||Math.atan2(a.y,a.x)-Math.atan2(b.y,b.x));spots.length=apps.length;const boundary=spots.length?spots[spots.length-1].d+.25:0;
- function populate(){
- const pool=starFirst();x=0;y=0;area.textContent='';selected=-1;all=pool.map((a,i)=>{let b=document.createElement('button');b.className='cell';b.setAttribute('aria-label',a.n);b.dataset.act='open:'+a.id;const img=new Image();img.alt='';img.draggable=false;b.append(img);area.append(b);return {a,b,...spots[i]}});paint()
+ for(let row=-span;row<=span;row++)for(let col=-span;col<=span;col++){
+  const x=col+(row%2)*.5,y=row*.866;
+  spots.push({x,y,d:Math.hypot(x,y*.83)})
+ }
+ spots.sort((a,b)=>a.d-b.d||Math.atan2(a.y,a.x)-Math.atan2(b.y,b.x));
+ spots.length=apps.length;spots.forEach((s,i)=>s.index=i);
+ const normalRadius=spots.length?spots[spots.length-1].d+.25:0;
+ const original=starFirst();
+ const nodes=original.map((a,i)=>{
+  const b=document.createElement('button'),img=new Image();
+  b.type='button';b.className='cell';b.setAttribute('aria-label',a.n);b.dataset.act='open:'+a.id;
+  img.alt='';img.draggable=false;img.decoding='async';img.src=a.img;b.append(img);field.append(b);
+  return {a,b,slot:spots[i]}
+ });
+ let W=0,H=0,baseUnit=1,raf=0,dead=false,anchor=null,moved=false,hadPinch=false;
+ let homeMotion=null,emptyTap=null;
+ let lastSample=null,vx=0,vy=0,lastFrame=0,coasting=false,colors=null,order='original',animations=[];
+ const unit=()=>baseUnit*view.z;
+ function constrain(){
+  const r=Math.hypot(view.x,view.y*(view===wheelView?1:.83));
+  const radius=view===wheelView?diskRadius+.22:normalRadius;
+  if(r>radius&&r){const k=radius/r;view.x*=k;view.y*=k;return true}
+  return false
+ }
+ const fit=()=>Math.min(1.13,Math.min(W*.963,H*.89)/(baseUnit*2*(diskRadius+.89)));
+ function overviewZoom(camera){
+  if(camera===wheelView)return fit();
+  // Roughly 11 icons across a phone. Keep small catalogs and tablets usable.
+  const columns=clamp(.76*Math.sqrt(original.length),5.05,10.6);
+  return clamp(clamp(W/columns,28,52)/baseUnit,.24,1.1)
+ }
+ function resetOverview(camera){
+  camera.x=0;camera.y=0;camera.auto=true;
+  if(W&&H)camera.z=overviewZoom(camera)
+ }
+ function center(animate=false){
+  if(dead||pointers.size||area.hidden||modal||!popup.hidden)return;
+  stop();cancelEffects();
+  const camera=state.honeySort==='wheel'?wheelView:honeyView;
+  if(camera!==view||!animate||!W||!H||motionReduced()){
+   resetOverview(camera);draw();return
+  }
+  const z=overviewZoom(camera);
+  if(!camera.x&&!camera.y&&Math.abs(camera.z-z)<.001){resetOverview(camera);draw();return}
+  camera.auto=false;
+  homeMotion={x:camera.x,y:camera.y,z:camera.z,start:performance.now()};
+  holdCatalog(255);draw()
+ }
+ function onOverview(e){center(!!e.detail)}
+ function measure(){
+  W=field.clientWidth;H=field.clientHeight;
+  if(W&&H){
+   baseUnit=Math.min(W/5.05,H/6.25);
+   if(honeyView.auto)honeyView.z=overviewZoom(honeyView);
+   if(wheelView.auto)wheelView.z=fit()
+  }
+  constrain();draw()
  }
  function paint(){
- const W=area.clientWidth,H=area.clientHeight,unit=Math.min(W/5.05,H/6.25)*z;if(!W||!H)return;let best=1e6,now;
- for(const p of all){
-  let dx=(p.x-x)*unit,dy=(p.y-y)*unit,dist=Math.hypot(dx/W*2,dy/H*2);
-  if(Math.abs(dx)>W*.62+unit||Math.abs(dy)>H*.6+unit){if(!p.b.hidden)p.b.hidden=true;continue}
-  if(!p.b.firstChild.hasAttribute('src'))p.b.firstChild.src=p.a.img;p.b.hidden=false;const k=1.09-.12*Math.min(1.7,dist*dist),scale=clamp(1.02-.20*dist*dist-.8*Math.max(0,dist-.73),.16,1.02);
-  p.b.style.transform='translate3d('+(W/2+dx*k-36)+'px,'+(H/2+dy*k-36)+'px,0) scale('+(unit*scale/72)+')';
-  p.b.style.opacity=String(clamp((1.26-dist)*3.2,.09,1));let d=dx*dx+dy*dy;if(d<best){best=d;now=p}
+  if(!W||!H||dead)return;
+  const u=unit(),isWheel=view===wheelView;
+  const lens=isWheel?clamp((view.z-fit())/.58,0,1):clamp((view.z-.24)/.47,0,1);
+  guide.hidden=!isWheel||lens>.24;
+  if(!guide.hidden){
+   const size=2*(diskRadius+.85)*u;
+   guide.style.width=guide.style.height=size+'px';
+   guide.style.opacity=String(.8*clamp(1-lens/.24,0,1));
+   guide.style.transform='translate3d('+(W/2-view.x*u-size/2)+'px,'+(H/2-view.y*u-size/2)+'px,0)'
+  }
+  for(const item of nodes){
+   const {slot,b}=item,dx=(slot.x-view.x)*u,dy=(slot.y-view.y)*u;
+   if(Math.abs(dx)>W*.62+u||Math.abs(dy)>H*.62+u){if(!b.hidden)b.hidden=true;continue}
+   const dist=Math.hypot(dx/W*2,dy/H*2);
+   const k=1+lens*(.09-.12*Math.min(1.7,dist*dist));
+   const scale=.94*(1-lens)+lens*clamp(1.02-.20*dist*dist-.8*Math.max(0,dist-.73),.16,1.02);
+   const tx=W/2+dx*k,ty=H/2+dy*k,sz=u*scale;
+   if(tx+sz/2<0||ty+sz/2<0||tx-sz/2>W||ty-sz/2>H){if(!b.hidden)b.hidden=true;continue}
+   b.hidden=false;
+   b.style.transform='translate3d('+(tx-36)+'px,'+(ty-36)+'px,0) scale('+(sz/72)+')';
+   b.style.opacity=String(1-lens+lens*clamp((1.26-dist)*3.2,.09,1))
+  }
  }
- if(now&&selected!==now.a.id){selected=now.a.id;sel.innerHTML='<b>'+esc(now.a.n)+'</b><small>'+esc(groups[now.a.g])+'</small>';sel.dataset.act='open:'+selected}
+ function draw(){if(!dead&&!raf)raf=requestAnimationFrame(frame)}
+ function stop(){coasting=false;vx=0;vy=0;lastSample=null;homeMotion=null}
+ function frame(now){
+  raf=0;if(dead)return;
+  if(homeMotion){
+   const a=homeMotion,t=clamp((now-a.start)/230,0,1);
+   if(t>=1||motionReduced()||area.hidden){resetOverview(view);homeMotion=null}
+   else{
+    const ease=(1-t)**3;
+    view.x=a.x*ease;view.y=a.y*ease;view.z=a.z*ease+overviewZoom(view)*(1-ease);
+    draw()
+   }
+  }
+  if(coasting){
+   holdCatalog(110);
+   if(motionReduced()||pointers.size||modal||!popup.hidden||area.hidden||document.hidden)stop();
+   else{
+    // Exact exponential integration gives the same short glide at 60 and 120 Hz.
+    const dt=Math.max(0,now-lastFrame),tau=82,decay=Math.exp(-dt/tau);
+    lastFrame=now;
+    view.x+=vx*tau*(1-decay);view.y+=vy*tau*(1-decay);
+    vx*=decay;vy*=decay;
+    if(constrain()||Math.hypot(vx,vy)*unit()<.012)stop();
+    else draw()
+   }
+  }
+  paint()
  }
- function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})}
- const pos=()=>{const p=[...touch.values()];return p.length===1?[...p[0],0]:[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2,Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])]};
- const base=()=>{start=[...pos(),x,y,z]};
- area.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(!touch.size)pan=false;touch.set(e.pointerId,[e.clientX,e.clientY]);if(touch.size>1)pan=true;base()});
- area.addEventListener('pointermove',e=>{if(!touch.has(e.pointerId))return;touch.set(e.pointerId,[e.clientX,e.clientY]);let [u,v,d]=pos(),dx=u-start[0],dy=v-start[1];
- if(!pan&&Math.hypot(dx,dy)<6)return;pan=true;if(!area.hasPointerCapture(e.pointerId))area.setPointerCapture(e.pointerId);
- let unit=Math.min(area.clientWidth/5.05,area.clientHeight/6.25)*start[5];x=start[3]-dx/unit;y=start[4]-dy/unit;
- const reach=Math.hypot(x,y*.83);if(reach>boundary){x*=boundary/reach;y*=boundary/reach}
- if(start[2]>5)z=clamp(start[5]*d/start[2],.42,1.65);draw()});
- function end(e){if(e.type==='lostpointercapture'&&e.target!==area)return;if(!touch.delete(e.pointerId))return;if(touch.size){base();return}if(!pan)return;
- let near=all.reduce((a,b)=>Math.hypot(a.x-x,a.y-y)<Math.hypot(b.x-x,b.y-y)?a:b);x=near.x;y=near.y;draw()}
- for(const k of ['pointerup','pointercancel','lostpointercapture'])area.addEventListener(k,end);
- area.addEventListener('click',e=>{if(pan&&e.detail){e.preventDefault();e.stopImmediatePropagation();pan=false}},true);
- area.addEventListener('wheel',e=>{e.preventDefault();z=clamp(z*Math.exp(-e.deltaY*.0019),.42,1.65);draw()},{passive:false});
- el.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>{z=clamp(z*1.22**Number(b.dataset.zoom),.42,1.65);draw()});
- const center=()=>{x=y=0;z=1;paint()};
- el.querySelector('.hreset').onclick=center;el.addEventListener('center',center);
- const watch=typeof ResizeObserver==='function'?new ResizeObserver(draw):null;
- if(watch)watch.observe(area);
- el.addEventListener('redraw',draw);window.addEventListener('resize',draw);populate();
- return ()=>{el.removeEventListener('center',center);el.removeEventListener('redraw',draw);if(watch)watch.disconnect();window.removeEventListener('resize',draw);if(raf)cancelAnimationFrame(raf)}
+ function cancelEffects(){for(const a of animations)a.cancel();animations=[]}
+ function arrange(animate=true){
+  if(dead)return;
+  const next=state.honeySort;
+  const waiting=next!=='original'&&!colors;
+  field.setAttribute('aria-busy',String(waiting));
+  if(waiting||order===next)return;
+  if(next==='wheel'&&!wheelApps)wheelApps=colorWheelLayout(original,disk);
+  order=next;stop();cancelEffects();
+  view=next==='wheel'?wheelView:honeyView;
+  if(view.auto&&W&&H)view.z=overviewZoom(view);
+  constrain();
+  const before=nodes.map(({b,slot})=>b.hidden?null:{transform:b.style.transform,slot});
+  const pool=next==='wheel'?wheelApps:next==='color'?colors:original;
+  const slots=next==='wheel'?disk:spots;
+  const target=new Map(pool.map((a,i)=>[a.id,slots[i]]));
+  for(const p of nodes)p.slot=target.get(p.a.id);
+  paint();
+  if(!animate||motionReduced()||pointers.size||area.hidden)return;
+  nodes.forEach(({b},i)=>{
+   if(b.hidden||!b.animate||before[i]?.transform===b.style.transform)return;
+   const dest=b.style.transform;
+   // Long jumps fade in locally to keep the middle of the field readable.
+   const was=before[i],far=!was||Math.hypot(was.slot.x-nodes[i].slot.x,was.slot.y-nodes[i].slot.y)*unit()>Math.min(W,H)*.85;
+   const opacity=Number(b.style.opacity);
+   const keys=far?[{transform:dest+' scale(.72)',opacity:0},{transform:dest,opacity}]:
+    [{transform:was.transform,opacity:opacity*.65},{transform:dest,opacity}];
+   animations.push(b.animate(keys,{duration:340,easing:'cubic-bezier(.22,.72,.24,1)'}))
+  })
+ }
+ function orderChange(){holdCatalog(380);resetOverview(state.honeySort==='wheel'?wheelView:honeyView);arrange();draw()}
+ function pos(){
+  const [a,b]=pointers.values();
+  return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}:{x:a.x,y:a.y,d:0}
+ }
+ function rebase(){
+  const p=pos(),box=field.getBoundingClientRect();
+  anchor={...p,cx:box.left+W/2,cy:box.top+H/2,x0:view.x,y0:view.y,z0:view.z};
+  lastSample={x:view.x,y:view.y,t:performance.now()};
+  vx=vy=0
+ }
+ function down(e){
+  if(e.button!==0||modal||!popup.hidden||pointers.size>=2)return;
+  stop();cancelEffects();
+  if(!pointers.size){
+   moved=false;hadPinch=false;
+   emptyTap=e.isPrimary&&!e.target.closest('.cell')&&!skip?
+    {id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now()}:null
+  }else emptyTap=null;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size>1){moved=hadPinch=skip=true;if(press)endPress(null,true)}
+  // Capture on the pressed button so a real click still targets the icon.
+  const owner=e.target.closest('.cell')||field;
+  try{owner.setPointerCapture(e.pointerId)}catch{}
+  rebase()
+ }
+ function move(e){
+  if(!pointers.has(e.pointerId)||!anchor||modal||!popup.hidden)return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const p=pos(),dx=p.x-anchor.x,dy=p.y-anchor.y;
+  if(!moved&&Math.hypot(dx,dy)<=panSlop)return;
+  moved=true;skip=true;view.auto=false;
+  if(press&&!press.long)endPress(null,true);
+  const was=baseUnit*anchor.z0;
+  if(anchor.d>5&&pointers.size>1)view.z=clamp(anchor.z0*p.d/anchor.d,view===wheelView?Math.min(fit(),.24):.24,1.75);
+  const u=unit();
+  view.x=anchor.x0+(anchor.x-anchor.cx)/was-(p.x-anchor.cx)/u;
+  view.y=anchor.y0+(anchor.y-anchor.cy)/was-(p.y-anchor.cy)/u;
+  constrain();
+  const t=performance.now(),dt=t-lastSample.t;
+  if(dt>=3){
+   const weight=1-Math.exp(-dt/31);
+   vx+=(clamp((view.x-lastSample.x)/dt,-.04,.04)-vx)*weight;
+   vy+=(clamp((view.y-lastSample.y)/dt,-.04,.04)-vy)*weight;
+   lastSample={x:view.x,y:view.y,t}
+  }
+  draw()
+ }
+ function end(e){
+  if(!pointers.has(e.pointerId))return;
+  pointers.delete(e.pointerId);
+  if(pointers.size){rebase();return}
+  anchor=null;
+  const tap=emptyTap;emptyTap=null;
+  if(tap&&tap.id===e.pointerId&&e.type==='pointerup'&&!moved&&!hadPinch&&!skip&&
+    performance.now()-tap.start<440&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=panSlop){
+   center(true);return
+  }
+  if(!moved||e.type!=='pointerup'||hadPinch||motionReduced()||!popup.hidden||!lastSample){stop();return}
+  const now=performance.now(),age=now-lastSample.t,speed=Math.hypot(vx,vy);
+  if(age>90||speed*unit()<.055){stop();return}
+  // Limit travel to about one icon and decay the velocity if the finger pauses.
+  const factor=Math.min(.76,.0108/speed)*Math.exp(-Math.max(0,age-18)/28);
+  vx*=factor;vy*=factor;lastFrame=now;coasting=true;draw()
+ }
+ function cancel(){pointers.clear();anchor=null;emptyTap=null;stop();cancelEffects()}
+ function wheel(e){
+  holdCatalog(180);
+  if(modal||!popup.hidden||pointers.size)return;
+  e.preventDefault();stop();cancelEffects();
+  const rect=field.getBoundingClientRect(),dx=e.clientX-rect.left-W/2,dy=e.clientY-rect.top-H/2;
+  view.auto=false;
+  const u=unit(),dz=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?H:1);
+  view.z=clamp(view.z*Math.exp(-dz*.0019),view===wheelView?Math.min(fit(),.24):.24,1.75);
+  view.x+=dx*(1/u-1/unit());view.y+=dy*(1/u-1/unit());constrain();draw()
+ }
+ field.addEventListener('pointerdown',down);
+ field.addEventListener('pointermove',move);
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])field.addEventListener(type,end);
+ field.addEventListener('click',e=>{if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation();skip=false}},true);
+ field.addEventListener('wheel',wheel,{passive:false});
+ field.addEventListener('dragstart',e=>e.preventDefault());
+ const watch=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
+ if(watch)watch.observe(field);
+ el.addEventListener('overview',onOverview);
+ el.addEventListener('orderchange',orderChange);
+ el.addEventListener('redraw',measure);
+ window.addEventListener('resize',measure);
+ window.addEventListener('blur',cancel);
+ document.addEventListener('visibilitychange',cancel);
+ function applyColors(){
+  if(dead)return;
+  colors=colorLayout(original,spots);arrange(false);
+  field.dataset.colorsReady='true'
+ }
+ measure();
+ if(original.every(a=>chromaCache.has(a.img))){applyColors();paint()}
+ else{
+  // Avoid flashing an unrelated order while decoding a cold color layout.
+  if(state.honeySort!=='original')field.classList.add('readingColors');
+  paint();arrange(false);
+  inspectColors(original).then(()=>{
+   if(dead)return;
+   applyColors();field.classList.remove('readingColors')
+  })
+ }
+ return ()=>{
+  dead=true;cancel();if(raf)cancelAnimationFrame(raf);
+  el.removeEventListener('overview',onOverview);
+  el.removeEventListener('orderchange',orderChange);
+  el.removeEventListener('redraw',measure);
+  window.removeEventListener('resize',measure);window.removeEventListener('blur',cancel);
+  document.removeEventListener('visibilitychange',cancel);if(watch)watch.disconnect()
+ }
 }
-syncMotion();catalog();render();save();
+
+syncMotion();catalog(getCatalog());render();save();

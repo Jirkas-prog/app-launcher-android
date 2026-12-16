@@ -21,7 +21,10 @@ Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Ro
 
 ## Make it yours
 
-- **Favorites** — Touch and hold an icon, then choose **Add to Favorites** or **Remove from Favorites**. In A–Z and Grid, tap **Show all** when favorites span multiple rows. Hold a favorite and drag it to reorder. In Honeycomb, favorites appear near the center.
+- **Favorites** — Touch and hold an icon, then choose **Add to Favorites** or **Remove from Favorites**. In A–Z and Grid, tap **Show all** when favorites span multiple rows. Hold a favorite and drag it to reorder. The **Original** honeycomb layout puts favorites near the center.
+- **Honeycomb** — Choose **By color** to group similar icons or **Color wheel** to arrange them by hue around the center. Colors are calculated from icons on the device. Drag freely, pinch to zoom and tap an icon to open it. Tap a gap or the **Honeycomb** tab again to return to the centered overview.
+- **A–Z and Grid** — Tap a letter on the right to jump to the first matching app. Slide along the alphabet to scroll smoothly between letters.
+- **App updates** — Rozcestník checks for changes when it returns to the foreground and when Android reports package changes. New icons update the color layouts. The view waits for an active gesture to finish before applying a fresh list.
 - **Folders** — Use the same menu to change an app’s folder. The initial categories come from Android. Your changes apply only inside Rozcestník.
 - **Appearance** — Choose English or Czech, four presets or **Custom**. Choose black, white or your own background for each view. **Animation speed** offers independent controls for expanding favorites and moving adjacent icons. Both start at 0.5×. System reduced motion takes precedence.
 - **Widgets** — Add a single 1 × 1 shortcut or a 2 × 1 row of three view buttons. Confirm the request on the home screen. If pinning is unavailable, use your launcher’s widget picker. The launcher controls sizing and placement.

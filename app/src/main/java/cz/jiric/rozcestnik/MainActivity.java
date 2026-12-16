@@ -1,10 +1,14 @@
 package cz.jiric.rozcestnik;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
@@ -16,6 +20,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.LruCache;
 import android.view.View;
 import android.view.ViewGroup;
@@ -39,10 +44,15 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -66,19 +76,26 @@ public final class MainActivity extends Activity {
     }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private volatile Catalog catalog = new Catalog("[]", Collections.emptyMap(), "");
+    private volatile Catalog catalog = new Catalog("[]", Collections.emptyMap(), Collections.emptyMap());
     private volatile boolean closed;
     private volatile String mode = "";
     private WebView web;
     private SharedPreferences settings;
     private boolean started, ready, refreshPending, modePending, backPending;
-    private int iconPixels;
+    // Only the main thread changes scheduling state. Scans and PNG rendering stay off it.
+    private final Map<String, Long> replacing = new HashMap<>();
+    private final Set<String> changedPackages = new HashSet<>();
+    private boolean visible, registered, scanning, requested, retry, checkAllIcons;
+    private long revision, runningRevision, due;
+    private final Runnable scanTask = this::beginScan;
+    private final LruCache<String, byte[]> icons = new LruCache<String, byte[]>(6 * 1024 * 1024) {
+        @Override protected int sizeOf(String url, byte[] png) { return png.length; }
+    };
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         mode = saved == null ? readMode(getIntent()) : saved.getString(MODE, "");
         settings = getSharedPreferences("preferences", MODE_PRIVATE);
-        iconPixels = Math.min(192, Math.round(64 * getResources().getDisplayMetrics().density));
         Window window = getWindow();
         window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
                 | WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
@@ -133,6 +150,10 @@ public final class MainActivity extends Activity {
         mode = readMode(intent);
         modePending = !mode.isEmpty();
         dispatchChanges();
+        if (ready && !closed && mode.isEmpty() && intent != null
+                && Intent.ACTION_MAIN.equals(intent.getAction())) {
+            web.evaluateJavascript("window.centerHoney()", null);
+        }
     }
 
     private void dispatchChanges() {
@@ -147,54 +168,202 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private final BroadcastReceiver changes = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent event) {
+            if (!visible || closed) return;
+            String action = event.getAction();
+            if (event.getData() != null && "package".equals(event.getScheme())) {
+                String pkg = event.getData().getSchemeSpecificPart();
+                if (pkg == null || pkg.isEmpty() || getPackageName().equals(pkg)) return;
+                changedPackages.add(pkg);
+                if (Intent.ACTION_PACKAGE_REMOVED.equals(action)
+                        && event.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
+                    // A replacement is not an uninstall. Allow a bounded grace period
+                    // in case this sender never delivers the corresponding ADDED.
+                    replacing.put(pkg, SystemClock.uptimeMillis() + 3000);
+                } else if (!Intent.ACTION_PACKAGE_CHANGED.equals(action)) {
+                    replacing.remove(pkg);
+                }
+            } else {
+                checkAllIcons = true;
+            }
+            requestScan(280);
+        }
+    };
+
+    private void listen(IntentFilter filter) {
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(changes, filter);
+        registered = true;
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        visible = true;
+        IntentFilter packages = new IntentFilter();
+        packages.addDataScheme("package");
+        packages.addAction(Intent.ACTION_PACKAGE_ADDED);
+        packages.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        packages.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        packages.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        IntentFilter environment = new IntentFilter();
+        environment.addAction(Intent.ACTION_LOCALE_CHANGED);
+        environment.addAction(Intent.ACTION_CONFIGURATION_CHANGED);
+        environment.addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_AVAILABLE);
+        environment.addAction(Intent.ACTION_EXTERNAL_APPLICATIONS_UNAVAILABLE);
+        environment.addAction(Intent.ACTION_PACKAGES_SUSPENDED);
+        environment.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);
+        try {
+            listen(packages);
+            listen(environment);
+        } catch (IllegalArgumentException | SecurityException ignored) {
+            // Some OEMs restrict dynamic receivers. Resume still reconciles the catalog.
+        }
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        if (!requested && (!scanning || revision != runningRevision)) requestScan(0);
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (visible) {
+            checkAllIcons = true;
+            requestScan(280);
+        }
+    }
+
+    @Override protected void onStop() {
+        visible = false;
+        revision++;
+        requested = false;
+        ui.removeCallbacks(scanTask);
+        if (registered) {
+            unregisterReceiver(changes);
+            registered = false;
+        }
+        super.onStop();
+    }
+
+    private void requestScan(long delay) {
+        if (closed || !visible) return;
+        retry = false;
+        revision++;
+        requested = true;
+        due = SystemClock.uptimeMillis() + delay;
+        armScan();
+    }
+
+    private void armScan() {
+        ui.removeCallbacks(scanTask);
+        if (!requested || scanning || !visible || closed) return;
+        long when = due;
+        for (long deadline : replacing.values()) when = Math.max(when, deadline);
+        ui.postAtTime(scanTask, when);
+    }
+
+    private void beginScan() {
+        if (!visible || closed || scanning || !requested) return;
+        replacing.clear();
+        scanning = true;
+        requested = false;
+        runningRevision = revision;
+        boolean secondTry = retry;
+        boolean checkAll = checkAllIcons;
+        Set<String> changed = new HashSet<>(changedPackages);
+        Configuration config = new Configuration(getResources().getConfiguration());
+        int pixels = Math.max(1, Math.min(192, Math.round(64 * getResources().getDisplayMetrics().density)));
+        String environment = config.getLocales().toLanguageTags() + ":" + config.uiMode + ":"
+                + config.densityDpi + ":" + config.getLayoutDirection() + ":" + pixels;
         SCANS.execute(() -> {
             if (closed) return;
             try {
-                Catalog next = scan();
-                ui.post(() -> {
-                    if (closed) return;
-                    boolean changed = !catalog.json.equals(next.json)
-                            || !catalog.resources.equals(next.resources);
-                    if (changed) catalog = next;
-                    if (!started) {
-                        started = true;
-                        web.loadUrl(INDEX);
-                    } else if (changed) {
-                        refreshPending = true;
-                        dispatchChanges();
-                    }
-                });
-            } catch (RuntimeException | JSONException failure) {
-                ui.post(() -> {
-                    if (closed) return;
-                    if (!started) {
-                        started = true;
-                        web.loadUrl(INDEX);
-                    }
-                    message(R.string.error_catalog);
-                });
+                Catalog next = scan(environment, pixels, changed, checkAll, secondTry);
+                ui.post(() -> finishScan(next));
+            } catch (RuntimeException | JSONException | PackageManager.NameNotFoundException failure) {
+                ui.post(() -> finishScan(null));
             }
         });
     }
 
-    private static final class Catalog {
-        final String json, resources;
-        final Map<Integer, ResolveInfo> activities;
-        // Each snapshot owns its cache, so an old request cannot replace a new icon.
-        final LruCache<Integer, byte[]> icons = new LruCache<Integer, byte[]>(4 * 1024 * 1024) {
-            @Override protected int sizeOf(Integer id, byte[] png) { return png.length; }
-        };
-
-        Catalog(String json, Map<Integer, ResolveInfo> activities, String resources) {
-            this.json = json;
-            this.activities = activities;
-            this.resources = resources;
+    private void finishScan(Catalog next) {
+        scanning = false;
+        if (closed || !visible) return;
+        if (runningRevision != revision) {
+            // A newer event arrived mid-query. Never publish an intermediate list.
+            armScan();
+            return;
+        }
+        if (next == null && !retry) {
+            // A disappearing package may invalidate a lookup. Retry only once.
+            retry = true;
+            requested = true;
+            due = SystemClock.uptimeMillis() + 650;
+            armScan();
+            return;
+        }
+        boolean changed = next != null && !catalog.json.equals(next.json);
+        if (next != null) {
+            catalog = next;
+            changedPackages.clear();
+            checkAllIcons = false;
+        } else {
+            message(R.string.error_catalog);
+        }
+        if (!started) {
+            started = true;
+            web.loadUrl(INDEX);
+        } else if (changed) {
+            refreshPending = true;
+            dispatchChanges();
         }
     }
 
-    private Catalog scan() throws JSONException {
+    private static final class Catalog {
+        final String json;
+        final Map<Integer, ResolveInfo> activities;
+        final Map<Integer, IconRef> images;
+
+        Catalog(String json, Map<Integer, ResolveInfo> activities, Map<Integer, IconRef> images) {
+            this.json = json;
+            this.activities = activities;
+            this.images = images;
+        }
+    }
+
+    private static final class IconRef {
+        final String source, url;
+        final int pixels;
+        volatile String content;
+        volatile boolean fallback;
+
+        IconRef(int id, int pixels, String source, String content) {
+            this.pixels = pixels;
+            this.source = source;
+            this.content = content;
+            String input = content == null ? source : source + ":" + content;
+            url = ICON + id + "?v=" + fingerprint(input.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static String fingerprint(byte[] data) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
+            char[] hex = "0123456789abcdef".toCharArray();
+            char[] result = new char[32];
+            for (int i = 0; i < 16; i++) {
+                result[2*i] = hex[(digest[i] & 255) >>> 4];
+                result[2*i+1] = hex[digest[i] & 15];
+            }
+            return new String(result);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private Catalog scan(String environment, int pixels, Set<String> changed, boolean checkAll, boolean secondTry)
+            throws JSONException, PackageManager.NameNotFoundException {
         PackageManager pm = getPackageManager();
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         TreeMap<String, ResolveInfo> sorted = new TreeMap<>();
@@ -210,49 +379,125 @@ public final class MainActivity extends Activity {
         SharedPreferences.Editor updates = ids.edit();
         int last = ids.getInt("last", 0);
         Map<Integer, ResolveInfo> activities = new HashMap<>();
+        Map<Integer, IconRef> images = new HashMap<>();
+        Map<String, String> versions = new HashMap<>();
         JSONArray data = new JSONArray();
-        StringBuilder resources = new StringBuilder();
         for (Map.Entry<String, ResolveInfo> entry : sorted.entrySet()) {
+            if (closed) return null;
             String key = entry.getKey();
             ResolveInfo info = entry.getValue();
             ActivityInfo a = info.activityInfo;
+            String version = versions.get(a.packageName);
+            if (version == null) {
+                try {
+                    PackageInfo pkg = pm.getPackageInfo(a.packageName, 0);
+                    long code = Build.VERSION.SDK_INT >= 28 ? pkg.getLongVersionCode() : pkg.versionCode;
+                    version = pkg.firstInstallTime + ":" + pkg.lastUpdateTime + ":" + code;
+                    versions.put(a.packageName, version);
+                } catch (PackageManager.NameNotFoundException missing) {
+                    if (!secondTry) throw missing;
+                    continue;
+                }
+            }
             int id = ids.getInt(key, 0);
             if (id == 0) {
                 id = ++last;
                 updates.putInt(key, id);
             }
-            CharSequence label = info.loadLabel(pm);
-            String name = label == null ? "" : label.toString().trim();
+            String name;
+            try {
+                CharSequence label = info.loadLabel(pm);
+                name = label == null ? "" : label.toString().trim();
+            } catch (RuntimeException unavailable) {
+                name = "";
+            }
             activities.put(id, info);
+            String source = environment + ":" + version + ":" + info.getIconResource() + ":"
+                    + a.icon + ":" + a.applicationInfo.icon;
+            IconRef image = resolveIcon(id, info, source, pixels, checkAll || changed.contains(a.packageName));
+            images.put(id, image);
             data.put(new JSONObject().put("id", id).put("n", name.isEmpty() ? a.packageName : name)
-                    .put("p", a.packageName).put("img", ICON + id).put("g", 0)
+                    .put("p", a.packageName).put("img", image.url).put("g", 0)
                     .put("cat", a.applicationInfo.category));
-            resources.append(a.applicationInfo.sourceDir).append(':').append(info.getIconResource()).append('\n');
         }
         if (last != ids.getInt("last", 0)) updates.putInt("last", last).apply();
-        return new Catalog(data.toString(), activities, resources.toString());
+        return new Catalog(data.toString(), activities, images);
     }
 
-    private byte[] getIcon(int id) {
+    private IconRef resolveIcon(int id, ResolveInfo info, String source, int pixels, boolean check) {
+        IconRef old = catalog.images.get(id);
+        if (old == null || !old.source.equals(source)) return new IconRef(id, pixels, source, null);
+        // Package overlays can change the pixels while keeping the same resource ID.
+        // Only re-render previously requested icons touched by the event.
+        if (!check && !old.fallback) return old;
+        synchronized (old) {
+            if (old.content == null && !old.fallback) return old;
+            byte[] png = renderIcon(info, pixels);
+            if (png == null) return old;
+            String content = fingerprint(png);
+            if (content.equals(old.content)) {
+                old.fallback = false;
+                return old;
+            }
+            IconRef replacement = new IconRef(id, pixels, source, content);
+            icons.put(replacement.url, png);
+            return replacement;
+        }
+    }
+
+    private byte[] getIcon(int id, String url) {
         Catalog current = catalog;
-        ResolveInfo info = current.activities.get(id);
-        if (info == null) return null;
-        byte[] cached = current.icons.get(id);
-        if (cached != null) return cached;
-        Drawable icon = info.loadIcon(getPackageManager());
-        if (icon == null) return null;
-        Bitmap image = Bitmap.createBitmap(iconPixels, iconPixels, Bitmap.Config.ARGB_8888);
-        try {
-            Canvas canvas = new Canvas(image);
-            icon.setBounds(0, 0, iconPixels, iconPixels);
-            icon.draw(canvas);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            if (!image.compress(Bitmap.CompressFormat.PNG, 100, out)) return null;
-            byte[] png = out.toByteArray();
-            current.icons.put(id, png);
+        IconRef ref = current.images.get(id);
+        if (ref == null || !ref.url.equals(url)) return null;
+        byte[] png = icons.get(url);
+        if (png != null) return png;
+        synchronized (ref) {
+            png = icons.get(url);
+            if (png == null) {
+                ResolveInfo item = current.activities.get(id);
+                png = renderIcon(item, ref.pixels);
+                if (png == null) {
+                    // Retry at the next reconciliation, without an icon polling loop.
+                    ref.fallback = true;
+                    png = renderIcon(null, ref.pixels);
+                }
+                if (png == null || catalog.images.get(id) != ref || closed) return null;
+                String actual = fingerprint(png);
+                if (ref.content != null && !ref.content.equals(actual)) {
+                    // The PNG was evicted and the package changed before its broadcast.
+                    // Never serve different image bytes under an already observed URL.
+                    if (!ref.fallback) ui.post(() -> {
+                        if (!closed && visible && catalog.images.get(id) == ref) {
+                            changedPackages.add(item.activityInfo.packageName);
+                            requestScan(280);
+                        }
+                    });
+                    return null;
+                }
+                ref.content = actual;
+                icons.put(url, png);
+            }
             return png;
-        } finally {
-            image.recycle();
+        }
+    }
+
+    private byte[] renderIcon(ResolveInfo info, int pixels) {
+        try {
+            PackageManager pm = getPackageManager();
+            Drawable drawable = info == null ? pm.getDefaultActivityIcon() : info.loadIcon(pm);
+            if (drawable == null) return null;
+            Bitmap image = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888);
+            try {
+                drawable.setBounds(0, 0, pixels, pixels);
+                drawable.draw(new Canvas(image));
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                return image.compress(Bitmap.CompressFormat.PNG, 100, out) ? out.toByteArray() : null;
+            } finally {
+                image.recycle();
+            }
+        } catch (RuntimeException unavailable) {
+            // One invalid icon must not invalidate the entire app list.
+            return null;
         }
     }
 
@@ -272,10 +517,11 @@ public final class MainActivity extends Activity {
                 }
                 if ((ORIGIN + "app.js").equals(url)) return asset("application/javascript", "app.js");
                 if ((ORIGIN + "styles.css").equals(url)) return asset("text/css", "styles.css");
-                if (url.startsWith(ICON) && url.length() <= ICON.length() + 10) {
-                    int id = Integer.parseInt(url.substring(ICON.length()));
-                    if (id > 0 && url.equals(ICON + id)) {
-                        byte[] image = getIcon(id);
+                if (url.startsWith(ICON) && url.length() <= ICON.length() + 10 + 3 + 32) {
+                    int query = url.indexOf("?v=", ICON.length());
+                    if (query > ICON.length() && query + 35 == url.length()) {
+                        int id = Integer.parseInt(url.substring(ICON.length(), query));
+                        byte[] image = getIcon(id, url);
                         if (image != null) return new WebResourceResponse("image/png", null, 200,
                                 "OK", HEADERS, new ByteArrayInputStream(image));
                     }
@@ -335,6 +581,7 @@ public final class MainActivity extends Activity {
                     startActivity(target);
                 } catch (RuntimeException ignored) {
                     message(R.string.error_launch);
+                    requestScan(280);
                 }
             });
         }
