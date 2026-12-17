@@ -430,8 +430,7 @@ public final class MainActivity extends Activity {
             IconRef image = resolveIcon(id, info, source, pixels, checkAll || changed.contains(a.packageName));
             images.put(id, image);
             data.put(new JSONObject().put("id", id).put("n", name.isEmpty() ? a.packageName : name)
-                    .put("p", a.packageName).put("img", image.url).put("g", 0)
-                    .put("cat", a.applicationInfo.category));
+                    .put("p", a.packageName).put("img", image.url));
         }
         if (last != ids.getInt("last", 0)) updates.putInt("last", last).apply();
         return new Catalog(data.toString(), activities, images);

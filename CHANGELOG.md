@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.5 · 2026-12-17
+
+- Removed in-app folders, category labels and folder management from all three views, search and settings. Touch and hold an app to add it to Favorites or remove it.
+- Upgrading keeps favorite order, appearance, language, animation speeds and sorting preferences. Rozcestník discards its old folder names and assignments on first launch. Folders in the Android launcher are unaffected.
+
 ## 0.3.4 · 2026-12-17
 
 - Custom folders stay separate from built-in categories when their names match across Czech and English. Existing category assignments keep their original meaning. The folder picker marks a custom folder when both labels are the same.

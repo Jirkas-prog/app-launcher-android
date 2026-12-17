@@ -9,7 +9,6 @@ const glyphs={
  grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
  list:'<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1" />',
  sort:'<path d="M5 4v16m-3-3 3 3 3-3M12 5h10M12 11h7M12 17h4"/>',
- folder:'<path d="M2.5 7V5.8a2 2 0 0 1 2-2H10l2.4 2.6h7.1a2 2 0 0 1 2 2v9.8a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z"/><path d="M3 10h18"/>',
  tag:'<path d="M3 3h8l10 10-8 8L3 11Z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
  sliders:'<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
  keypad:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 16h8"/>',
@@ -33,7 +32,7 @@ let modes,themes,sections,descriptions,motionNames,collator;
 const tr=(cs,en)=>lang==='cs'?cs:en;
 function setLocale(){
  modes={honey:tr("Plástve","Honeycomb"),list:tr("Abeceda","A–Z"),grid:tr("Dlaždice","Grid")},themes=[tr("Originál","Original"),tr("Půlnoc","Midnight"),tr("Papír","Paper"),tr("Máta","Mint"),tr("Vlastní","Custom")];
- descriptions=[tr("Černé plástve, modrá abeceda a fialové dlaždice. Mezi nimi přepneš dole.","Black Honeycomb, blue A–Z and purple Grid. Switch views at the bottom."),tr("Tmavé pozadí a světlé ikony. Přepínač režimů najdeš nahoře, hned pod hledáním.","A dark background with light icons. Switch views at the top, just below the search bar."),tr("Teplé odstíny papíru, výrazné nadpisy a jemné linky mezi aplikacemi.","Warm paper tones, bold headings and subtle lines between apps."),tr("Mátově zelené plochy, kulatá tlačítka a prostorný seznam s názvy složek.","Mint green backgrounds, round buttons and a spacious list with folder names."),tr("Každá sekce má vlastní pozadí. Klepnutím na Vlastní upravíš barvy i základní vzhled.","Each section has its own background. Tap Custom to change the colors and base theme.")];
+ descriptions=[tr("Černé plástve, modrá abeceda a fialové dlaždice. Mezi nimi přepneš dole.","Black Honeycomb, blue A–Z and purple Grid. Switch views at the bottom."),tr("Tmavé pozadí a světlé ikony. Přepínač režimů najdeš nahoře, hned pod hledáním.","A dark background with light icons. Switch views at the top, just below the search bar."),tr("Teplé odstíny papíru, výrazné nadpisy a jemné linky mezi aplikacemi.","Warm paper tones, bold headings and subtle lines between apps."),tr("Mátově zelené plochy, kulatá tlačítka a prostorný seznam aplikací.","Mint green backgrounds, round buttons and a spacious app list."),tr("Každá sekce má vlastní pozadí. Klepnutím na Vlastní upravíš barvy i základní vzhled.","Each section has its own background. Tap Custom to change the colors and base theme.")];
  motionNames={panel:tr("Rozbalení a sbalení","Expand and collapse"),shift:tr("Odsouvání ikon","Icon movement")};
  sections=modes;
  collator=new Intl.Collator(lang,{sensitivity:'base',numeric:true});
@@ -44,12 +43,16 @@ function setLocale(){
 }
 setLocale();
 
-const categories=['Hry','Hudba','Video','Fotky','Sociální sítě','Zprávy','Mapy','Práce','Zpřístupnění','Ostatní'];
-const englishCategories=['Games','Music','Video','Photos','Social','News','Maps','Productivity','Accessibility','Other'];
-const prefs=()=>({stars:device?[]:demo.stars.slice(),theme:0,mode:device?'list':'honey',honeySort:'original',folders:[],assigned:{},desc:false,panelSpeed:.5,shiftSpeed:.5,customBase:null,backgrounds:{},lang});
+const prefs=()=>({stars:device?[]:demo.stars.slice(),theme:0,mode:device?'list':'honey',honeySort:'original',desc:false,panelSpeed:.5,shiftSpeed:.5,customBase:null,backgrounds:{},lang});
 const key='rozcestnik-sample-v1';
 let state=prefs(),persist=true;
-try{const old=JSON.parse((device?Phone.readState():localStorage.getItem(key))||'null');if(old&&Array.isArray(old.stars)&&modes[old.mode]&&themes[old.theme])Object.assign(state,old)}catch(e){persist=false}
+try{
+ const old=JSON.parse((device?Phone.readState():localStorage.getItem(key))||'null');
+ if(old&&Array.isArray(old.stars)&&modes[old.mode]&&themes[old.theme]){
+  // Restore only preferences supported by this version.
+  for(const name of Object.keys(state))if(Object.prototype.hasOwnProperty.call(old,name))state[name]=old[name]
+ }
+}catch(e){persist=false}
 if(!['original','color','wheel'].includes(state.honeySort))state.honeySort='original';
 if(state.lang==='cs'||state.lang==='en')lang=state.lang;
 setLocale();
@@ -62,7 +65,7 @@ function save(){
  }catch(e){persist=false}
  if(!persist)showToast(tr('Změny se nepodařilo uložit. Po restartu se mohou ztratit.','Could not save your changes. They may be lost after a restart.'))
 }
-let q='',tab='all',group=-1,modal=null,prevFocus=null,toastTimer,letterTimer,v=1,searching=false,byId,apps,groups,groupKeys,placed,sceneDispose,dirty=true;
+let q='',modal=null,prevFocus=null,toastTimer,letterTimer,v=1,searching=false,byId,apps,sceneDispose,dirty=true;
 const get=id=>byId.get(+id),favs=()=>state.stars.filter(id=>byId.has(id)),fav=a=>state.stars.includes(a.id);
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 glyphs.honey='<g fill="currentColor" stroke="none">'+[[12,12,3.8],[5,12,2.4],[19,12,2.4],[8.5,5.8,2.65],[15.5,5.8,2.65],[8.5,18.2,2.65],[15.5,18.2,2.65]].map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+p[2]+'"/>').join('')+'</g>';
@@ -73,24 +76,13 @@ const first=a=>{let ch=(fold(a.n)[0]||'#').toUpperCase();return /[A-Z]/.test(ch)
 
 const az=(a,b)=>{const x=first(a),y=first(b);return x===y?collator.compare(a.n,b.n):x==='#'?1:y==='#'?-1:x<y?-1:1};
 
-// A translated category can hide its historic storage key. Only colliding
-// custom names need a numeric key. Existing string assignments keep their meaning.
-const categoryKeys=device?categories:demo.groups;
-const customKey=(name,i)=>categoryKeys.includes(name)?i:name;
 function catalog(raw=currentRaw){
  currentRaw=raw;
- // Keep assignments from older versions independent of the display language.
- groupKeys=categoryKeys.concat(state.folders.map(customKey));
- const names=device?categories.map((name,i)=>lang==='cs'?name:englishCategories[i]):(lang==='cs'?demo.groupsCs:demo.groups);
- groups=names.concat(state.folders);
- placed=raw.map(a=>{
-   const base=device?(a.cat>=0&&a.cat<9?a.cat:9):a.g, custom=groupKeys.indexOf(state.assigned[a.id]);
-   const g=custom<0?base:custom,words=fold([a.n,a.alt,groups[g],a.p].join(' '));
-   return {...a,g,words}
- });
- byId=new Map(placed.map(a=>[a.id,a]));apps=placed.slice().sort(az);dirty=true;
+ apps=raw.map(a=>({...a,words:fold([a.n,a.alt,a.p].join(' '))}));
+ byId=new Map(apps.map(a=>[a.id,a]));
+ apps.sort(az);dirty=true;
 }
-function starFirst(){const g=new Set(),firsts=placed.filter(a=>{if(g.has(a.g))return false;g.add(a.g);return true});return Array.from(new Set([...favs().map(get),...firsts,...placed]))}
+function starFirst(){return Array.from(new Set([...favs().map(get),...byId.values()]))}
 function showToast(text,name=''){
  const n=$('snack');
  n.textContent=text;
@@ -105,15 +97,17 @@ const pic=(a,css='')=>'<img loading="lazy" data-pic="'+a.id+'" alt="" class="pic
 function hydrate(node){node.querySelectorAll('img[data-pic]').forEach(i=>i.src=get(i.dataset.pic).img)}
 function btn(action,inner,cl='',label='',extra=''){return '<button type="button" class="'+cl+'" data-act="'+action+'" '+(label?'aria-label="'+esc(label)+'" title="'+esc(label)+'" ':'')+extra+'>'+inner+'</button>'}
 const ib=(a,i,label,cls='iconBtn')=>btn(a,icon(i),cls,label);
-const search=(placeholder=tr("Hledat aplikaci","Search apps"))=>'<div class="search">'+icon('search',20)+tr("<input id=\"query\" type=\"search\" inputmode=\"search\" aria-label=\"Hledat aplikaci\" placeholder=\"","<input id=\"query\" type=\"search\" inputmode=\"search\" aria-label=\"Search apps\" placeholder=\"")+placeholder+'" autocomplete="off" spellcheck="false" value="'+esc(q)+tr("\"><button class=\"clear\" type=\"button\" data-act=\"clear\" aria-label=\"Vymazat hledání\" ","\"><button class=\"clear\" type=\"button\" data-act=\"clear\" aria-label=\"Clear search\" ")+(q?'':'hidden')+'>'+icon('close',18)+'</button></div>';
+function search(){
+ const label=tr("Hledat aplikaci","Search apps");
+ return '<div class="search">'+icon('search',20)+'<input id="query" type="search" inputmode="search" aria-label="'+label+'" placeholder="'+label+'" autocomplete="off" spellcheck="false" value="'+esc(q)+'"><button class="clear" type="button" data-act="clear" aria-label="'+tr("Vymazat hledání","Clear search")+'" '+(q?'':'hidden')+'>'+icon('close',18)+'</button></div>'
+}
 const star=a=>fav(a)?tr("<span aria-label=\"Oblíbená aplikace\" class=\"star on\">","<span aria-label=\"Favorite app\" class=\"star on\">")+icon('star',18,true)+'</span>':'';
 const count=n=>'<span class="count">'+n+'</span>';
 const header=(txt,end='',note='')=>'<div class="topline"><div class="headline">'+note+'<h2>'+txt+'</h2></div>'+end+'</div>';
 const heading=(txt,end='',cls='')=>'<div class="section '+cls+'"><h3>'+txt+'</h3>'+end+'</div>';
 
 function row(a){
- const sub=layoutTheme()===3||q?groups[a.g]:'';
- return '<div class="row" data-app="'+a.id+'">'+btn('open:'+a.id,pic(a)+'<span class="apptext"><b>'+esc(a.n)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>','open',a.n)+star(a)+'</div>'
+ return '<div class="row" data-app="'+a.id+'">'+btn('open:'+a.id,pic(a)+'<span class="apptext"><b>'+esc(a.n)+'</b></span>','open',a.n)+star(a)+'</div>'
 }
 function tiles(a,letter=''){return '<div class="tile" data-app="'+a.id+'"'+(letter?' data-letter="'+letter+'"':'')+'>'+btn('open:'+a.id,pic(a)+'<span>'+esc(a.n)+'</span>','tileBody',a.n)+(fav(a)?'<i>'+icon('star',11,true)+'</i>':'')+'</div>'}
 let expanded=false;
@@ -288,7 +282,6 @@ function hideSheet(){
 
 function current(){
  let arr=apps;
- if(group>=0)arr=arr.filter(a=>a.g===group);
  if(fold(q)){const terms=fold(q).split(/\s+/);arr=arr.filter(a=>terms.every(t=>a.words.includes(t)))}
  if(state.desc)arr=arr.slice().reverse();
  return arr
@@ -372,7 +365,7 @@ function fromHSV(h,s,v){
 function editBackgrounds(){
  if(editor)return;
  const draft={};for(const key of Object.keys(sections))draft[key]=readBackground(key);
- editor={draft,base:state.customBase===null?layoutTheme():state.customBase,key:activeSection(),original:{mode:state.mode,q,tab,group,searching,y:feed.scrollTop}};
+ editor={draft,base:state.customBase===null?layoutTheme():state.customBase,key:activeSection(),original:{mode:state.mode,q,searching,y:feed.scrollTop}};
  $('shade').classList.add('editingColors');
  sheet.classList.toggle('nightEditor',light(getComputedStyle($('screen')).getPropertyValue('--bg').trim())<.1791288);
  modalShow(tr("Vlastní vzhled","Custom theme"),
@@ -456,7 +449,7 @@ function bindPicker(){
 function finishPaint(commit){
  const {draft,original,base}=editor;
  editor=null;$('shade').classList.remove('editingColors');sheet.classList.remove('nightEditor');
- state.mode=original.mode;tab=original.tab;group=original.group;q=original.q;searching=original.searching;
+ state.mode=original.mode;q=original.q;searching=original.searching;
  if(commit){state.backgrounds=draft;state.customBase=base;state.theme=4;save()}
  render();feed.scrollTop=original.y
 }
@@ -469,11 +462,10 @@ function appearance(){
 }
 function render(keep=false){
  appearance();
- const h=v===11, title=group>=0?esc(groups[group]):h?tr("Plástve","Honeycomb"):tr("Aplikace","Apps");
- let actions=(h&&!searching?ib('search','search',tr("Hledat aplikaci","Search apps")):'')+ib('folders','folder',tr("Složky","Folders"))+ib('widgets','widgets',tr("Widgety na plochu","Home screen widgets"))+ib('settings','sliders',tr("Vzhled a nastavení","Appearance and settings"));
- if(group>=0)actions=ib('back','close',tr("Zpět na aplikace","Back to apps"))+ib('settings','sliders',tr("Vzhled a nastavení","Appearance and settings"));
- head.innerHTML=header(title,actions)+(!h||searching||group>=0?search(tr("Hledat aplikace a složky","Search apps and folders")):'');
- if(h&&group<0&&!searching)head.insertAdjacentHTML('beforeend',sortBar());
+ const h=v===11, title=h?tr("Plástve","Honeycomb"):tr("Aplikace","Apps");
+ const actions=(h&&!searching?ib('search','search',tr("Hledat aplikaci","Search apps")):'')+ib('widgets','widgets',tr("Widgety na plochu","Home screen widgets"))+ib('settings','sliders',tr("Vzhled a nastavení","Appearance and settings"));
+ head.innerHTML=header(title,actions)+(!h||searching?search():'');
+ if(h&&!searching)head.insertAdjacentHTML('beforeend',sortBar());
  foot.innerHTML=tr("<nav class=\"tabs\" aria-label=\"Zobrazení\">","<nav class=\"tabs\" aria-label=\"Views\">")+Object.keys(modes).map(m=>{
   const sel=state.mode===m;
   return btn('mode:'+m,icon(m,22)+'<span>'+modes[m]+'</span>','navbutton'+(sel?' sel':''),'','aria-pressed="'+sel+'"')
@@ -483,7 +475,7 @@ function render(keep=false){
 }
 function body(keep=false){
  resetRail();
- const y=keep?feed.scrollTop:0, home=group<0&&tab==='all'&&!q, comb=v===11&&home&&apps.length;
+ const y=keep?feed.scrollTop:0, home=!q, comb=v===11&&home&&apps.length;
  area.hidden=!comb;feed.hidden=!!comb;abc.className='';abc.textContent='';$('letter').hidden=true;
  if(comb){
    feed.textContent='';
@@ -493,7 +485,7 @@ function body(keep=false){
  }
  const arr=current(),grid=v===5, indexed=(v===1||grid)&&home&&arr.length>0;
  let html=home&&apps.length?favoritesPanel(grid):'';
- let label=q?tr("Výsledky","Results"):group>=0?tr("Ve složce","In this folder"):tr("Všechny aplikace","All apps");
+ const label=q?tr("Výsledky","Results"):tr("Všechny aplikace","All apps");
  html+=heading(label+count(arr.length),ib('sort','sort',state.desc?tr("Řadit od A do Z","Sort A to Z"):tr("Řadit od Z do A","Sort Z to A")),'results'+(state.desc?' reverse':''));
  if(!arr.length){
   html+='<div class="empty">'+icon(q?'search':'grid',35)+'<b>'+(q?tr("Nic jsem nenašel","No results"):tr("Žádné aplikace","No apps"))+'</b><p>'+(q?tr("Zkus kratší část názvu.","Try a shorter search term."):tr("Tady se zobrazí dostupné aplikace.","Available apps will appear here."))+'</p>'+(q?btn('clear',tr("Vymazat hledání","Clear search"),'primary'):'')+'</div>'
@@ -502,18 +494,6 @@ function body(keep=false){
  feed.className=indexed?'indexed':'';feed.innerHTML=html+(indexed?'<div class="railTail" aria-hidden="true"></div>':'');hydrate(feed);sizePanel();
  if(indexed){abc.className='visible';abc.innerHTML=Array.from(new Set(arr.map(first))).map(x=>btn('letter:'+x,x,'abcKey',tr("Písmeno ","Letter ")+x)).join('');railMetrics()}
  feed.scrollTop=y;
-}
-function folders(id){
- const edit=get(id);
- let content=edit?btn('defaultFolder:'+id,tr("Výchozí zařazení","Use default category")+icon('reset',19),'option')+tr("<form id=\"createFolder\"><input id=\"folderName\" maxlength=\"32\" aria-label=\"Název nové složky\" placeholder=\"Nová složka\" required>","<form id=\"createFolder\"><input id=\"folderName\" maxlength=\"32\" aria-label=\"New folder name\" placeholder=\"New folder\" required>")+btn('newFolder:'+id,icon('plus'),'iconBtn',tr("Vytvořit a zařadit","Create folder and move app"))+'</form>':'';
- content+=groups.map((g,i)=>{
-  const items=apps.filter(a=>a.g===i);if(!items.length&&!edit)return '';
-  const duplicate=i>=categoryKeys.length&&groups.slice(0,categoryKeys.length).some(n=>fold(n)===fold(g));
-  const label=esc(g)+(duplicate?tr(' (vlastní)',' (custom)'):'');
-  return btn(edit?'assign:'+id+':'+i:'group:'+i,'<span class="stack">'+items.slice(0,4).map(a=>pic(a)).join('')+'</span><span>'+label+'<small>'+items.length+'</small></span>'+icon(edit&&edit.g===i?'tick':'chev',17),'folderrow')
- }).join('');
- modalShow(edit?tr("Zařadit do složky","Move to folder"):tr("Složky","Folders"),content||tr("<p class=\"meta\">Zatím tu nejsou žádné aplikace.</p>","<p class=\"meta\">There are no apps here yet.</p>"),'folders');
- if(edit)$('createFolder').onsubmit=e=>{e.preventDefault();act('newFolder:'+id)}
 }
 // 1× matches the original HTML prototype. The middle stop is half speed.
 const speeds=[.2,.25,.3,.35,.4,.45,.5,.6,.75,1,1.25,1.5,2];
@@ -530,7 +510,7 @@ function syncMotion(){
 function speedControl(k){
  const speed=speedOf(k),position=speeds.indexOf(speed);
  const samples=starFirst().slice(0,8);
- const cell=(i)=>samples[i]?pic(samples[i]):'<span class="sampleGlyph">'+icon(['honey','folder','star','list'][i%4],17)+'</span>';
+ const cell=(i)=>samples[i]?pic(samples[i]):'<span class="sampleGlyph">'+icon(['honey','grid','star','list'][i%4],17)+'</span>';
  const row=from=>'<span class="demoRow">'+[0,1,2,3].map(i=>cell(i+from)).join('')+'</span>';
  return '<section class="motionGroup"><label class="motionTitle" for="'+k+'Speed">'+motionNames[k]+
   '<output id="'+k+'Value" for="'+k+'Speed">'+speedText(k)+'</output></label>'+
@@ -570,7 +550,6 @@ function settings(){
  tr("<label class=\"option\"><span>Jazyk</span><select id=\"language\"><option lang=\"en\" value=\"en\">English</option><option lang=\"cs\" value=\"cs\">Čeština</option></select></label>","<label class=\"option\"><span>Language</span><select id=\"language\"><option lang=\"en\" value=\"en\">English</option><option lang=\"cs\" value=\"cs\">Čeština</option></select></label>")+
  btn('motion',icon('motion')+tr("<span>Rychlost animací</span>","<span>Animation speed</span>")+icon('chev',18),'option')+
  btn('widgets',icon('widgets')+tr("<span>Widgety na plochu</span>","<span>Home screen widgets</span>")+icon('chev',18),'option')+
- btn('folders',icon('folder')+tr("<span>Složky</span>","<span>Folders</span>")+icon('chev',18),'option')+
  '<p class="meta">'+(device?tr("Klepnutím spustíš aplikaci. Podržením ikony otevřeš nabídku. V oblíbených ji můžeš rovnou přetáhnout na jiné místo.","Tap an app to open it. Touch and hold its icon to open the menu. In Favorites, you can drag it to a new position."):tr("Podrž ikonu pro přidání nebo odebrání z oblíbených. Pořadí změníš podržením a tažením v rozbaleném pruhu.","Touch and hold an icon to add it to or remove it from Favorites. To reorder apps, expand the bar, then touch and hold an icon and drag it."))+'</p>'+
  (!persist?tr("<p class=\"meta\">Změny se v tomto prostředí neukládají.</p>","<p class=\"meta\">Changes won’t be saved here.</p>"):'')+(!device?btn('restart',tr("Obnovit ukázku","Reset demo"),'reset'):''),'settings');
  const picker=$('language');
@@ -586,7 +565,7 @@ function widgets(){
  tr("<h4>Jeden režim <small>1 × 1</small></h4>","<h4>Single view <small>1 × 1</small></h4>")+Object.keys(modes).map(m=>'<div class="wline">'+widgetMark(m)+'<b>'+modes[m]+'</b>'+action(m)+'</div>').join('')+
  tr("<h4>Tři tlačítka <small>2 × 1</small></h4><div class=\"wline\">","<h4>Three buttons <small>2 × 1</small></h4><div class=\"wline\">")+widgetRow()+action('trio')+'</div><p class="meta">'+(device?tr("Widget najdeš také podržením volného místa na ploše v nabídce Widgety → Rozcestník.","You can also touch and hold an empty spot on your home screen and select Widgets → Rozcestník."):tr("V Androidu můžeš přidat každý widget zvlášť. Pořadí tlačítek je Plástve, Abeceda a Dlaždice.","On Android, you can add each widget separately. The buttons appear in the order Honeycomb, A–Z and Grid."))+'</p>','widgets')
 }
-function clearFilters(){tab='all';q='';searching=false;group=-1}
+function clearFilters(){q='';searching=false}
 window.centerHoney=function(animate=false){
  if(state.mode==='honey'&&!area.hidden)scene.dispatchEvent(new CustomEvent('overview',{detail:animate}))
 };
@@ -594,7 +573,7 @@ window.openMode=function(m){
  if(!Object.keys(modes).includes(m))return;
  if(press)endPress(null,true);if(!popup.hidden)dismissMenu();
  if(modal)hideSheet();
- const repeat=m==='honey'&&state.mode==='honey'&&!area.hidden&&!searching&&group<0;
+ const repeat=m==='honey'&&state.mode==='honey'&&!area.hidden&&!searching;
  clearFilters();state.mode=m;save();render();
  if(m==='honey')window.centerHoney(repeat);
 
@@ -612,7 +591,7 @@ function getCatalog(){
 function sameCatalog(a,b){
  return a.length===b.length&&a.every((x,i)=>{
   const y=b[i];
-  return x.id===y.id&&x.n===y.n&&x.p===y.p&&x.img===y.img&&x.cat===y.cat&&x.g===y.g&&x.alt===y.alt
+  return x.id===y.id&&x.n===y.n&&x.p===y.p&&x.img===y.img&&x.alt===y.alt
  })
 }
 function holdCatalog(ms=130){quietUntil=performance.now()+ms;queueCatalog()}
@@ -631,8 +610,7 @@ function commitCatalog(){
  for(const key of chromaCache.keys())if(!nextImages.has(key))chromaCache.delete(key);
  catalog(job.items);
  if(sceneDispose){sceneDispose();sceneDispose=null;scene.textContent=''}
- if(group>=groups.length){clearFilters();render(true)}
- else body(true); // keep search focus, scroll position and current view
+ body(true); // keep search focus, scroll position and current view
  if(job.notice)showToast(job.notice)
 }
 window.refreshApps=function(notice){
@@ -644,10 +622,6 @@ window.refreshApps=function(notice){
  if(state.mode==='honey'||chromaCache.size)inspectColors(items).then(ready,ready);
  else ready()
 };
-function applyAssignment(){
- if(modal)hideSheet();
- catalog(currentRaw);body(true);queueCatalog()
-}
 document.addEventListener('pointerdown',e=>fingers.add(e.pointerId),true);
 for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
  fingers.delete(e.pointerId);holdCatalog(180)
@@ -665,7 +639,6 @@ window.goBack=function(){
  if(modal==='motion'){settings();return true}
  if(modal){hideSheet();return true}
  if(q||searching){q='';searching=false;render();return true}
- if(group>=0){clearFilters();render();return true}
  if(expanded&&$('rollGrid')){expandFavorites();return true}
  return false
 };
@@ -680,12 +653,11 @@ function launch(id){
  if(!Phone.launch(id))showToast(tr("Aplikaci nelze otevřít.","Can’t open this app."))
 }
 function act(action){
- const [kind,p,t]=action.split(':'),id=Number(p);
+ const [kind,p]=action.split(':'),id=Number(p);
  switch(kind){
  case 'mode':case 'simulate':window.openMode(p);break;
  case 'honeySort':changeHoneySort(p);break;
  case 'expand':expandFavorites();break;
- case 'back':window.goBack();break;
  case 'paintSection':selectSection(p);break;
  case 'paintMode':if(editor){editor.draft[editor.key].mode=p;updatePaintControls()}break;
  case 'swatch':changeColor(swatches[id]);break;
@@ -698,21 +670,6 @@ function act(action){
  case 'testMotion':previewMotion(p);break;
  case 'resetMotion':resetMotion();break;
  case 'close':hideSheet();break;
- case 'folders':folders();break;
- case 'folderFor':folders(id);break;
-
- case 'group':hideSheet();clearFilters();group=id;render();break;
- case 'assign':state.assigned[id]=groupKeys[+t];save();applyAssignment();break;
- case 'defaultFolder':delete state.assigned[id];save();applyAssignment();break;
- case 'newFolder':{
-   const name=$('folderName').value.trim();if(!name){$('folderName').focus();break}
-   const old=groups.findIndex(n=>fold(n)===fold(name));
-   if(old<0){
-    state.assigned[id]=customKey(name,state.folders.length);
-    state.folders.push(name)
-   }else state.assigned[id]=groupKeys[old];
-   save();applyAssignment();break
- }
  case 'search':searching=!searching;if(!searching)q='';render();if(searching)$('query').focus();break;
  case 'clear':q='';if(v===11&&searching){searching=false;render()}else{const field=$('query');field.value='';field.focus();head.querySelector('.clear').hidden=true;body()}break;
  case 'open':case 'launch':launch(id);break;
@@ -734,9 +691,8 @@ function showMenu(button){
  dismissMenu();menuTarget=button;button.classList.add('holding');$('snack').hidden=true;
  const pinned=button.classList.contains('pin');
  const action=fav(a)?tr("Odebrat z oblíbených","Remove from Favorites"):tr("Přidat do oblíbených","Add to Favorites");
- popup.innerHTML='<div id="quickCard" role="dialog" aria-label="'+esc(a.n)+'"><div class="quickTitle">'+pic(a)+'<div><b>'+esc(a.n)+'</b><small>'+esc(groups[a.g])+'</small></div>'+ib('dismiss','close',tr("Zavřít","Close"))+'</div>'+
+ popup.innerHTML='<div id="quickCard" role="dialog" aria-label="'+esc(a.n)+'"><div class="quickTitle">'+pic(a)+'<div><b>'+esc(a.n)+'</b></div>'+ib('dismiss','close',tr("Zavřít","Close"))+'</div>'+
   btn('favorite:'+id,icon('star',21,fav(a))+'<span>'+action+'</span>','quickAction')+
-  btn('folderFor:'+id,icon('folder')+tr("<span>Změnit složku</span>","<span>Change folder</span>"),'quickAction')+
   (pinned?tr("<div class=\"quickHint\">Pro přesun drž ikonu a táhni ji na nové místo.</div>","<div class=\"quickHint\">Touch and hold the icon, then drag it to a new position.</div>"):'')+'</div>';
  hydrate(popup);popup.hidden=false;
  const root=$('screen').getBoundingClientRect(),card=$('quickCard'),r=button.getBoundingClientRect();
@@ -1011,7 +967,7 @@ function colorLayout(entries,spots){
  return result
 }
 // HSV wheel. Pixels are read from the same clipped bitmap as the previous
-// algorithm, not from labels, package names, category IDs or a preset table.
+// algorithm, not from labels, package names or a preset table.
 function wheelSample(data,n){
  const bins=Array.from({length:36},()=>[0,0,0,0,0]);
  let weight=0,luma=0,chroma=0;
