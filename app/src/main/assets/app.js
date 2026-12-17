@@ -795,10 +795,12 @@ function endPress(e,cancel=false){
 let directTap=null,handledTouch=false;
 document.addEventListener('pointerdown',e=>{
  handledTouch=false;directTap=null;
- if(e.pointerType!=='touch'||!e.isPrimary||e.button!==0||modal||!popup.hidden)return;
- const b=e.target.closest('.cell,.navbutton,.sortChoice');
+ if(!e.isPrimary||e.button!==0||modal||!popup.hidden)return;
+ const sprite=sceneButton(e);
+ if(e.pointerType!=='touch'&&!sprite)return;
+ const b=sprite||e.target.closest('.cell,.navbutton,.sortChoice');
  if(!b||b.disabled)return;
- directTap={b,pid:e.pointerId,x:e.clientX,y:e.clientY}
+ directTap={b,sprite,pid:e.pointerId,x:e.clientX,y:e.clientY}
 },true);
 document.addEventListener('pointermove',e=>{
  const t=directTap;
@@ -809,7 +811,7 @@ window.addEventListener('blur',()=>{directTap=null;handledTouch=false});
 document.addEventListener('pointerup',e=>{
  const t=directTap;directTap=null;
  if(!t||e.pointerId!==t.pid||e.defaultPrevented||!t.b.isConnected||skip||modal||!popup.hidden)return;
- if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>panSlop||!t.b.contains(e.target))return;
+ if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>panSlop||(!t.sprite&&!t.b.contains(e.target)))return;
  handledTouch=true;t.b.click()
 });
 document.addEventListener('click',e=>{
@@ -822,7 +824,7 @@ document.addEventListener('pointerdown',e=>{
  if(press)endPress(null,true);skip=false;
  if(!popup.hidden){if(!popup.contains(e.target)){dismissMenu();skip=true}return}
  if(e.button!==0||modal)return;
- const b=e.target.closest('[data-act^="open:"]');if(!b)return;
+ const b=sceneButton(e)||e.target.closest('[data-act^="open:"]');if(!b)return;
  const pin=b.classList.contains('pin'),g=press={button:b,id:+b.dataset.act.slice(5),pin,pid:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,scroll:feed.scrollTop};
  if(pin)b.setPointerCapture(e.pointerId);
  g.timer=setTimeout(()=>{
@@ -848,7 +850,7 @@ document.addEventListener('pointerup',e=>endPress(e),true);
 document.addEventListener('pointercancel',e=>endPress(e,true),true);
 window.addEventListener('blur',()=>{if(press)endPress(null,true)});
 document.addEventListener('contextmenu',e=>{
- const b=e.target.closest('[data-act^="open:"]');if(!b)return;
+ const b=sceneButton(e)||e.target.closest('[data-act^="open:"]');if(!b)return;
  e.preventDefault();if(!press&&!modal&&popup.hidden)showMenu(b)
 });
 document.addEventListener('click',e=>{
@@ -1116,6 +1118,126 @@ function changeHoneySort(type){
  scene.dispatchEvent(new Event('orderchange'))
 }
 
+
+// One atlas per catalog and theme. The camera moves without touching each button.
+let honeySurface=null;
+async function buildTexture(items,fill,expired){
+ // Four pixels of clearance between adjacent sprites at native resolution.
+ const columns=Math.ceil(Math.sqrt(items.length));
+ // Keep the sheet near 2048px while retaining native detail at medium zoom.
+ const side=clamp(Math.floor(2048/columns/8)*8-8,48,128),step=side+8;
+ const canvas=document.createElement('canvas');
+ canvas.width=columns*step;canvas.height=step*Math.ceil(items.length/columns);
+ const ctx=canvas.getContext('2d',{alpha:true});ctx.imageSmoothingQuality='high';
+ const rects=[];
+ for(let i=0;i<items.length;i++){
+  if(i && i%32===0){await new Promise(r=>requestAnimationFrame(r));if(expired())return null}
+  const {b}=items[i];
+  const x=i%columns*step+4,y=Math.floor(i/columns)*step+4;
+  const img=b.firstChild;
+  ctx.save();ctx.beginPath();ctx.arc(x+side/2,y+side/2,side/2,0,Math.PI*2);ctx.clip();
+  ctx.fillStyle=fill;ctx.fillRect(x,y,side,side);
+  if(img.naturalWidth){
+   const ratio=1.055*side/Math.max(img.naturalWidth,img.naturalHeight);
+   const w=img.naturalWidth*ratio,h=img.naturalHeight*ratio;
+   ctx.drawImage(img,x+(side-w)/2,y+(side-h)/2,w,h)
+  }
+  ctx.restore();rects.push({x,y})
+ }
+ // Mip levels keep small labels and curves readable at low device pixel ratios.
+ const levels=[canvas];
+ return {canvas,levels,side,rects}
+}
+function addLevels({levels}){if(levels.length>1)return;
+ for(let level=1;level<=2;level++){
+  const half=document.createElement('canvas'),source=levels[level-1];
+  half.width=source.width/2;half.height=source.height/2;
+  const g=half.getContext('2d');g.imageSmoothingQuality='medium';
+  g.drawImage(source,0,0,half.width,half.height);levels.push(half)
+ }
+
+}
+function startGL(surface,sprites){
+ const gl=surface.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false,premultipliedAlpha:true,preserveDrawingBuffer:false});
+ if(!gl||gl.isContextLost())throw Error('WebGL 2 není dostupné');
+ const program=gl.createProgram();
+ function attach(type,source){
+  const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program,shader);gl.deleteShader(shader)
+ }
+ attach(gl.VERTEX_SHADER,`#version 300 es
+ precision highp float;
+ layout(location=0) in vec4 info;
+ uniform vec2 screenSize, texel;
+ uniform float spriteSide;
+ uniform vec4 camera;
+ out vec2 uv;
+ out float opacity;
+ void main(){
+   vec2 corner=vec2(float(gl_VertexID & 1),float(gl_VertexID >> 1));
+   vec2 delta=(info.xy-camera.xy)*camera.z;
+   vec2 v=2.*delta/screenSize;
+   float rr=dot(v,v),d=sqrt(rr),lens=camera.w;
+   float k=1.+lens*(.09-.12*min(1.7,rr));
+   float size=camera.z*mix(.94,clamp(1.02-.20*rr-.8*max(0.,d-.73),.16,1.02),lens);
+   vec2 center=delta*k;
+   if(any(greaterThan(abs(delta),screenSize*.62+camera.z)))center=screenSize*3.;
+   vec2 at=center+(corner-.5)*size;
+   gl_Position=vec4((at/screenSize)*vec2(2.,-2.),0.,1.);
+   uv=(info.zw+corner*spriteSide)*texel;
+   opacity=mix(1.,clamp((1.26-d)*3.2,.09,1.),lens);
+ }`);
+ attach(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ uniform sampler2D icons;
+ in vec2 uv;
+ in float opacity;
+ out vec4 pixel;
+ void main(){ pixel=texture(icons,uv)*opacity; }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const loc=name=>gl.getUniformLocation(program,name),camera=loc('camera'),size=loc('screenSize');
+ const tex=gl.createTexture(),buf=gl.createBuffer();
+ gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,3);
+ function upload(sheet){
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sheet.canvas);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.uniform1f(loc('spriteSide'),sheet.side);
+  gl.uniform2f(loc('texel'),1/sheet.canvas.width,1/sheet.canvas.height);
+  if(gl.getError()!==gl.NO_ERROR)throw Error('Textura se nenačetla')
+ }
+ upload(sprites);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.vertexAttribDivisor(0,1);
+ return {
+  update(sheet,items){
+   if(sheet!==sprites){upload(sheet);sprites=sheet}
+   const data=new Float32Array(items.length*4);
+   items.forEach((v,i)=>{const r=sheet.rects[i];data.set([v.slot.x,v.slot.y,r.x,r.y],i*4)});
+   gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
+  },
+  paint(w,h,x,y,unit,lens,count){
+   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+   gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform2f(size,w,h);gl.uniform4f(camera,x,y,unit,lens);
+   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count)
+  },
+  dispose(){gl.deleteTexture(tex);gl.deleteBuffer(buf);gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext()}
+ }
+}
+function sceneButton(e){
+ const host=e.target.closest('.honey');
+ return host&&honeySurface?.field===host&&honeySurface.raster()?honeySurface.pick(e):null
+}
+
 // Automatic framing is reserved for entry and explicit overview requests.
 // A dragged or pinched field keeps its continuous coordinates during refresh.
 const honeyView={x:0,y:0,z:1,auto:true},wheelView={x:0,y:0,z:1,auto:true};
@@ -1135,16 +1257,135 @@ function mountScene(el){
  spots.length=apps.length;spots.forEach((s,i)=>s.index=i);
  const normalRadius=spots.length?spots[spots.length-1].d+.25:0;
  const original=starFirst();
+ const deck=document.createElement('div'),flat=document.createElement('canvas'),shader=document.createElement('canvas');
+ deck.className='buttonDeck';flat.className=shader.className='spriteScreen';
+ flat.hidden=shader.hidden=true;field.append(deck,flat,shader);
  const nodes=original.map((a,i)=>{
   const b=document.createElement('button'),img=new Image();
   b.type='button';b.className='cell';b.setAttribute('aria-label',a.n);b.dataset.act='open:'+a.id;
-  img.alt='';img.draggable=false;img.decoding='async';img.src=a.img;b.append(img);field.append(b);
+  img.alt='';img.draggable=false;img.decoding='async';img.src=a.img;b.append(img);deck.append(b);
   return {a,b,slot:spots[i]}
  });
  let W=0,H=0,baseUnit=1,raf=0,dead=false,anchor=null,moved=false,hadPinch=false;
  let homeMotion=null,emptyTap=null;
  let lastSample=null,vx=0,vy=0,lastFrame=0,coasting=false,colors=null,order='original',animations=[];
  const unit=()=>baseUnit*view.z;
+
+ let ctx2=null,revision=0,pendingFill='',transitionTimer=0,accessTimer=0;
+ let active='dom',texture=null,gpu=null,glBlocked=false,pictureReady=false,lastDraw=null;
+ const surfaceSize=()=>{
+  const dpr=window.devicePixelRatio||1;
+  for(const canvas of [flat,shader]){
+   if(canvas.hidden)continue;
+   const w=Math.max(1,Math.round(W*dpr)),h=Math.max(1,Math.round(H*dpr));
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  }
+ };
+ // Hidden visual copies retain native semantics for keyboard and TalkBack.
+ function syncButtons(){
+  accessTimer=0;
+  if(dead||active==='dom'||!lastDraw||pointers.size||area.hidden)return;
+  const {x,y,u,lens}=lastDraw;
+  for(const {slot,b} of nodes){
+   const p=project(slot,x,y,u,lens);
+   if(b.hidden===!!p)b.hidden=!p;
+   if(p)b.style.transform='translate3d('+(p.cx-36)+'px,'+(p.cy-36)+'px,0) scale('+(p.size/72)+')'
+  }
+ }
+ async function prime(){
+  if(!nodes.length||dead)return;
+  const fill=getComputedStyle(nodes[0].b).backgroundColor;
+  if(fill===pendingFill)return;
+  pendingFill=fill;
+  const current=++revision,expired=()=>dead||current!==revision;
+  try{
+   if(texture?.fill===fill)return;
+   await Promise.all(nodes.map(n=>n.b.firstChild.decode().catch(()=>{})));
+   if(expired())return;
+   const sheet=await buildTexture(nodes,fill,expired);
+   if(expired()||!sheet)return;
+   while(pointers.size||coasting||homeMotion||animations.some(a=>a.playState==='running')){
+    await new Promise(r=>setTimeout(r,60));
+    if(expired())return
+   }
+   texture={...sheet,fill};pictureReady=true;
+   if(gpu)gpu.update(texture,nodes);
+   if(!setup('gl')&&!setup('canvas'))setup('dom');
+   paint();field.dataset.prepared='true'
+  }catch{
+   if(!expired()){pendingFill='';setup('dom');paint()}
+  }
+ }
+ function setup(kind){
+  if(!pictureReady&&kind!=='dom')return false;
+  if(kind==='gl'&&!gpu){
+   if(glBlocked)return false;
+   try{gpu=startGL(shader,texture);gpu.update(texture,nodes)}
+   catch(error){console.warn('WebGL',error.message);glBlocked=true;return false}
+  }
+  if(kind==='canvas'){
+   ctx2=ctx2||flat.getContext('2d',{alpha:true});if(!ctx2)return false;
+   addLevels(texture)
+  }
+  active=kind;
+  field.dataset.renderer=kind;
+  flat.hidden=kind!=='canvas';shader.hidden=kind!=='gl';
+  if(kind==='canvas'||kind==='gl'){
+   surfaceSize()
+  }
+  return true
+ }
+ shader.addEventListener('webglcontextlost',e=>{
+  if(dead)return;e.preventDefault();glBlocked=true;gpu=null;
+  if(active==='gl'){if(!setup('canvas'))setup('dom');paint()}
+ });
+ function project(slot,x,y,u,lens,index){
+  const dx=(slot.x-x)*u,dy=(slot.y-y)*u;
+  if(Math.abs(dx)>W*.62+u||Math.abs(dy)>H*.62+u)return;
+  const r2=4*(dx*dx/(W*W)+dy*dy/(H*H)),d=Math.sqrt(r2);
+  const k=1+lens*(.09-.12*Math.min(1.7,r2));
+  const size=u*(.94*(1-lens)+lens*clamp(1.02-.20*r2-.8*Math.max(0,d-.73),.16,1.02));
+  const cx=W/2+dx*k,cy=H/2+dy*k,half=size*.5;
+  if(cx+half<0||cy+half<0||cx-half>W||cy-half>H)return;
+  const opacity=1-lens+lens*clamp((1.26-d)*3.2,.09,1);
+  if(index!==undefined){
+   const rect=texture.rects[index];
+   ctx2.globalAlpha=opacity;
+   const pixels=size*flat.width/W,level=pixels<34?2:pixels<68?1:0,s=1/(1<<level);
+   ctx2.drawImage(texture.levels[level],rect.x*s,rect.y*s,texture.side*s,texture.side*s,cx-half,cy-half,size,size);
+   return
+  }
+  return {cx,cy,half,size,opacity}
+ }
+ let hitEvent=null,hit=null;
+ function pick(e){
+  if(hitEvent===e)return hit;
+  hitEvent=e;hit=null;
+  if(!lastDraw)return null;
+  const r=field.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const {x,y,u,lens}=lastDraw;
+  for(let i=nodes.length-1;i>=0;i--){
+   const {slot,b}=nodes[i],p=project(slot,x,y,u,lens);
+   if(p&&(p.cx-px)**2+(p.cy-py)**2<=p.half*p.half){
+    // Position just this accessible button for the existing long-press menu.
+    b.hidden=false;b.style.transform='translate3d('+(p.cx-36)+'px,'+(p.cy-36)+'px,0) scale('+(p.size/72)+')';
+    return hit=b
+   }
+  }
+  return null
+ }
+ function renderFast(u,lens){
+  if(accessTimer){clearTimeout(accessTimer);accessTimer=0}
+  if(!raf&&!pointers.size)accessTimer=setTimeout(syncButtons,120);
+  lastDraw={x:view.x,y:view.y,u,lens};
+  if(active==='gl'){gpu.paint(W,H,view.x,view.y,u,lens,nodes.length);return}
+  ctx2.setTransform(flat.width/W,0,0,flat.height/H,0,0);
+  ctx2.clearRect(0,0,W,H);
+  for(let i=0;i<nodes.length;i++)project(nodes[i].slot,view.x,view.y,u,lens,i);
+  ctx2.globalAlpha=1
+ }
+ const api={field,pick,raster:()=>active!=='dom'};
+ honeySurface=api;
  function constrain(){
   const r=Math.hypot(view.x,view.y*(view===wheelView?1:.83));
   const radius=view===wheelView?diskRadius+.22:normalRadius;
@@ -1178,6 +1419,7 @@ function mountScene(el){
  function onOverview(e){center(!!e.detail)}
  function measure(){
   W=field.clientWidth;H=field.clientHeight;
+  if(pictureReady&&W&&H){surfaceSize();prime()}
   if(W&&H){
    baseUnit=Math.min(W/5.05,H/6.25);
    if(honeyView.auto)honeyView.z=overviewZoom(honeyView);
@@ -1189,13 +1431,15 @@ function mountScene(el){
   if(!W||!H||dead)return;
   const u=unit(),isWheel=view===wheelView;
   const lens=isWheel?clamp((view.z-fit())/.58,0,1):clamp((view.z-.24)/.47,0,1);
-  guide.hidden=!isWheel||lens>.24;
+  const hideGuide=!isWheel||lens>.24;
+  if(guide.hidden!==hideGuide)guide.hidden=hideGuide;
   if(!guide.hidden){
    const size=2*(diskRadius+.85)*u;
    guide.style.width=guide.style.height=size+'px';
    guide.style.opacity=String(.8*clamp(1-lens/.24,0,1));
    guide.style.transform='translate3d('+(W/2-view.x*u-size/2)+'px,'+(H/2-view.y*u-size/2)+'px,0)'
   }
+  if(active!=='dom'){renderFast(u,lens);return}
   for(const item of nodes){
    const {slot,b}=item,dx=(slot.x-view.x)*u,dy=(slot.y-view.y)*u;
    if(Math.abs(dx)>W*.62+u||Math.abs(dy)>H*.62+u){if(!b.hidden)b.hidden=true;continue}
@@ -1237,7 +1481,14 @@ function mountScene(el){
   }
   paint()
  }
- function cancelEffects(){for(const a of animations)a.cancel();animations=[]}
+ function resumeMotion(){
+  if(!transitionTimer)return;
+  clearTimeout(transitionTimer);transitionTimer=0;
+  if(dead)return;
+  if(!setup('gl')&&!setup('canvas'))setup('dom');
+  paint()
+ }
+ function cancelEffects(){for(const a of animations)a.cancel();animations=[];resumeMotion()}
  function arrange(animate=true){
   if(dead)return;
   const next=state.honeySort;
@@ -1246,6 +1497,10 @@ function mountScene(el){
   if(waiting||order===next)return;
   if(next==='wheel'&&!wheelApps)wheelApps=colorWheelLayout(original,disk);
   order=next;stop();cancelEffects();
+  if(animate&&active!=='dom'&&!motionReduced()&&!pointers.size&&!area.hidden){
+   setup('dom');paint();
+   transitionTimer=setTimeout(resumeMotion,360)
+  }
   view=next==='wheel'?wheelView:honeyView;
   if(view.auto&&W&&H)view.z=overviewZoom(view);
   constrain();
@@ -1254,8 +1509,9 @@ function mountScene(el){
   const slots=next==='wheel'?disk:spots;
   const target=new Map(pool.map((a,i)=>[a.id,slots[i]]));
   for(const p of nodes)p.slot=target.get(p.a.id);
+  if(gpu)gpu.update(texture,nodes);
   paint();
-  if(!animate||motionReduced()||pointers.size||area.hidden)return;
+  if(active!=='dom'||!animate||motionReduced()||pointers.size||area.hidden)return;
   nodes.forEach(({b},i)=>{
    if(b.hidden||!b.animate||before[i]?.transform===b.style.transform)return;
    const dest=b.style.transform;
@@ -1283,7 +1539,7 @@ function mountScene(el){
   stop();cancelEffects();
   if(!pointers.size){
    moved=false;hadPinch=false;
-   emptyTap=e.isPrimary&&!e.target.closest('.cell')&&!skip?
+   emptyTap=e.isPrimary&&!e.target.closest('.cell')&&!sceneButton(e)&&!skip?
     {id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now()}:null
   }else emptyTap=null;
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -1320,6 +1576,7 @@ function mountScene(el){
   pointers.delete(e.pointerId);
   if(pointers.size){rebase();return}
   anchor=null;
+  if(active!=='dom'&&moved)draw();
   const tap=emptyTap;emptyTap=null;
   if(tap&&tap.id===e.pointerId&&e.type==='pointerup'&&!moved&&!hadPinch&&!skip&&
     performance.now()-tap.start<440&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=panSlop){
@@ -1360,7 +1617,7 @@ function mountScene(el){
  function applyColors(){
   if(dead)return;
   colors=colorLayout(original,spots);arrange(false);
-  field.dataset.colorsReady='true'
+  field.dataset.colorsReady='true';prime()
  }
  measure();
  if(original.every(a=>chromaCache.has(a.img))){applyColors();paint()}
@@ -1375,6 +1632,8 @@ function mountScene(el){
  }
  return ()=>{
   dead=true;cancel();if(raf)cancelAnimationFrame(raf);
+  clearTimeout(transitionTimer);clearTimeout(accessTimer);
+  if(honeySurface===api)honeySurface=null;if(gpu)gpu.dispose();
   el.removeEventListener('overview',onOverview);
   el.removeEventListener('orderchange',orderChange);
   el.removeEventListener('redraw',measure);

@@ -385,3 +385,12 @@ body.preview .studio{background:#e8edf7}
 @media(min-height:750px){#abc .abcKey{font-size:11px}}
 @media(max-height:500px){#abc .abcKey{font-size:clamp(7px,2.1vh,9px)}}
 @container(max-width:350px){.v5 #feed.indexed{padding-left:10px;padding-right:28px}.v5 #feed.indexed .tilegrid{column-gap:3px}.v5 #feed.indexed .banner{padding-inline:7px}.v5 #feed.indexed .pin span{font-size:10px}#abc.visible{width:26px}}
+
+/* One GPU surface for motion. Buttons stay in the accessibility tree. */
+.buttonDeck,.spriteScreen{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.buttonDeck>.cell{pointer-events:auto}
+#scene .spriteScreen[hidden]{display:none}
+.honey:not([data-renderer=dom])[data-renderer] .buttonDeck{opacity:0}
+#scene .honey:not([data-renderer=dom])[data-renderer] .cell{pointer-events:none}
+#scene .honey:not([data-renderer=dom])[data-renderer] .buttonDeck:has(:focus-visible){opacity:1;z-index:1}
+#scene .honey:not([data-renderer=dom])[data-renderer] .buttonDeck:has(:focus-visible) .cell:not(:focus-visible){opacity:0!important}
