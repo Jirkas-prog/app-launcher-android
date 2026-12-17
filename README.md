@@ -6,7 +6,7 @@
 
 Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Rozcestník runs alongside your home screen. Switch views with the three buttons in the app or open a view directly from a widget.
 
-**[Download APK 0.3.4](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.4/Rozcestnik-0.3.4.apk)** · [Release and checksum](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.4)
+**[Download APK 0.3.5](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.5/Rozcestnik-0.3.5.apk)** · [Release and checksum](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.5)
 
 ![Honeycomb, A–Z and Grid with sample apps](store/rozcestnik-android/preview.jpg)
 
@@ -14,18 +14,19 @@ Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Ro
 
 ## Install and update
 
-1. On a phone or tablet with Android 8.0 (API 26) or later and an up-to-date Android System WebView, open the [v0.3.4](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.4) release. Download `Rozcestnik-0.3.4.apk` and `SHA256SUMS.txt`. The same APK works across CPU architectures.
-2. Check the SHA-256 digest against the checksum file. For example, run `Get-FileHash .\Rozcestnik-0.3.4.apk -Algorithm SHA256` in PowerShell. If the values differ, discard the download.
+**Before updating from 0.3.4 or earlier**, make a note of any in-app folders you want to remember. The first launch of 0.3.5 removes their names and assignments. Your launcher’s folders stay intact, as do favorites, their order and the rest of your settings.
+
+1. On a phone or tablet with Android 8.0 (API 26) or later and an up-to-date Android System WebView, open the [v0.3.5](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.5) release. Download `Rozcestnik-0.3.5.apk` and `SHA256SUMS.txt`. The same APK works across CPU architectures.
+2. Check the SHA-256 digest against the checksum file. For example, run `Get-FileHash .\Rozcestnik-0.3.5.apk -Algorithm SHA256` in PowerShell. If the values differ, discard the download.
 3. Open the APK and confirm installation. If prompted, allow that browser or file manager to install apps, then revoke this access after installation.
-4. To update a matching signed copy, open the newer APK and choose **Update**. Version 0.3.4 uses the same package and signing certificate as 0.3.3, with version code 7. If Android rejects an update, check the source and signature before proceeding. Uninstalling or clearing storage removes local settings, folders and favorites.
+4. To update a matching signed copy, open the newer APK and choose **Update**. Version 0.3.5 uses the same package and signing certificate as 0.3.4, with version code 8. If Android rejects an update, check the source and signature before proceeding. Uninstalling or clearing storage removes local settings and favorites.
 
 ## Make it yours
 
 - **Favorites** — Touch and hold an icon, then choose **Add to Favorites** or **Remove from Favorites**. In A–Z and Grid, tap **Show all** when favorites span multiple rows. Hold a favorite and drag it to reorder. The **Original** honeycomb layout puts favorites near the center.
-- **Honeycomb** — Choose **By color** to group similar icons or **Color wheel** to arrange them by hue around the center. Colors are calculated from icons on the device. Drag freely, pinch to zoom and tap an icon to open it. Tap a gap or the **Honeycomb** tab again to return to the centered overview. Version 0.3.3 uses WebGL 2 for smoother panning and zooming. It switches to Canvas 2D automatically if WebGL is unavailable.
+- **Honeycomb** — Choose **By color** to group similar icons or **Color wheel** to arrange them by hue around the center. Colors are calculated from icons on the device. Drag freely, pinch to zoom and tap an icon to open it. Tap a gap or the **Honeycomb** tab again to return to the centered overview. Rozcestník uses WebGL 2 for smoother panning and zooming. It switches to Canvas 2D automatically if WebGL is unavailable.
 - **A–Z and Grid** — Tap a letter on the right to jump to the first matching app. Slide along the alphabet to scroll smoothly between letters.
 - **App updates** — Rozcestník checks for changes when it returns to the foreground and when Android reports package changes. New icons update the color layouts. The view waits for an active gesture to finish before applying a fresh list.
-- **Folders** — Use the same menu to change an app’s folder. The initial categories come from Android. Your changes apply only inside Rozcestník. If a custom folder and a category share a label, look for **(custom)** in the folder picker. Use this option to correct an earlier assignment.
 - **Appearance** — Choose English or Czech, four presets or **Custom**. Choose black, white or your own background for each view. **Animation speed** offers independent controls for expanding favorites and moving adjacent icons. Both start at 0.5×. System reduced motion takes precedence.
 - **Widgets** — Add a single 1 × 1 shortcut or a 2 × 1 row of three view buttons. Confirm the request on the home screen. If pinning is unavailable, use your launcher’s widget picker. The launcher controls sizing and placement.
 
@@ -37,7 +38,7 @@ Download and extract the source archive or clone this repository. Open [demo/ind
 
 Rozcestník queries launchable activities visible to the current Android profile. Hidden apps, other profiles and apps without a launcher entry may be missing. It cannot change your launcher’s folders. App identifiers, favorites and settings stay in private app storage. The package requests no Android permissions and blocks network access in its WebView. The browser demo stores its preferences locally when supported.
 
-The signed APK was checked against the source. Fresh profiles and upgrades from 0.3.3 were tested in Chromium with a simulated Android bridge. Widget actions were checked in isolated Java tests. Physical installation and widget placement have not been verified for 0.3.4.
+The signed APK was checked against the source. Fresh profiles and upgrades from 0.3.4 were tested in Chromium with a simulated Android bridge. These tests covered app search, favorites, all three views and widget requests. Installation and widget placement on a physical device have not been verified for 0.3.5.
 
 ## Build from source
 
