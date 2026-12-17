@@ -6,7 +6,7 @@
 
 Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Rozcestník runs alongside your home screen. Switch views with the three buttons in the app or open a view directly from a widget.
 
-**[Download APK 0.3.2](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.2/Rozcestnik-0.3.2.apk)** · [Release and checksum](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.2)
+**[Download APK 0.3.3](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.3/Rozcestnik-0.3.3.apk)** · [Release and checksum](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.3)
 
 ![Honeycomb, A–Z and Grid with sample apps](store/rozcestnik-android/preview.jpg)
 
@@ -14,15 +14,15 @@ Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Ro
 
 ## Install and update
 
-1. On a phone or tablet with Android 8.0 (API 26) or later and an up-to-date Android System WebView, open the [v0.3.2](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.2) release. Download `Rozcestnik-0.3.2.apk` and `SHA256SUMS.txt`. The same APK works across CPU architectures.
-2. Check the SHA-256 digest against the checksum file. For example, run `Get-FileHash .\Rozcestnik-0.3.2.apk -Algorithm SHA256` in PowerShell. If the values differ, discard the download.
+1. On a phone or tablet with Android 8.0 (API 26) or later and an up-to-date Android System WebView, open the [v0.3.3](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.3) release. Download `Rozcestnik-0.3.3.apk` and `SHA256SUMS.txt`. The same APK works across CPU architectures.
+2. Check the SHA-256 digest against the checksum file. For example, run `Get-FileHash .\Rozcestnik-0.3.3.apk -Algorithm SHA256` in PowerShell. If the values differ, discard the download.
 3. Open the APK and confirm installation. If prompted, allow that browser or file manager to install apps, then revoke this access after installation.
-4. To update a matching signed copy, open the newer APK and choose **Update**. Version 0.3.2 uses the same package and signing certificate as 0.3.1, with version code 5. If Android rejects an update, check the source and signature before proceeding. Uninstalling or clearing storage removes local settings, folders and favorites.
+4. To update a matching signed copy, open the newer APK and choose **Update**. Version 0.3.3 uses the same package and signing certificate as 0.3.2, with version code 6. If Android rejects an update, check the source and signature before proceeding. Uninstalling or clearing storage removes local settings, folders and favorites.
 
 ## Make it yours
 
 - **Favorites** — Touch and hold an icon, then choose **Add to Favorites** or **Remove from Favorites**. In A–Z and Grid, tap **Show all** when favorites span multiple rows. Hold a favorite and drag it to reorder. The **Original** honeycomb layout puts favorites near the center.
-- **Honeycomb** — Choose **By color** to group similar icons or **Color wheel** to arrange them by hue around the center. Colors are calculated from icons on the device. Drag freely, pinch to zoom and tap an icon to open it. Tap a gap or the **Honeycomb** tab again to return to the centered overview.
+- **Honeycomb** — Choose **By color** to group similar icons or **Color wheel** to arrange them by hue around the center. Colors are calculated from icons on the device. Drag freely, pinch to zoom and tap an icon to open it. Tap a gap or the **Honeycomb** tab again to return to the centered overview. Version 0.3.3 uses WebGL 2 for smoother panning and zooming. It switches to Canvas 2D automatically if WebGL is unavailable.
 - **A–Z and Grid** — Tap a letter on the right to jump to the first matching app. Slide along the alphabet to scroll smoothly between letters.
 - **App updates** — Rozcestník checks for changes when it returns to the foreground and when Android reports package changes. New icons update the color layouts. The view waits for an active gesture to finish before applying a fresh list.
 - **Folders** — Use the same menu to change an app’s folder. The initial categories come from Android. Your changes apply only inside Rozcestník.
@@ -37,7 +37,7 @@ Download and extract the source archive or clone this repository. Open [demo/ind
 
 Rozcestník queries launchable activities visible to the current Android profile. Hidden apps, other profiles and apps without a launcher entry may be missing. It cannot change your launcher’s folders. App identifiers, favorites and settings stay in private app storage. The package requests no Android permissions and blocks network access in its WebView. The browser demo stores its preferences locally when supported.
 
-The signed package, its metadata and the interface with a simulated Android bridge were checked for this release. Installation, upgrade, uninstallation and widget placement on Android hardware remain unverified.
+The signed APK and its contents were checked. Updating from 0.3.2 and launching the app were verified on Android hardware. A fresh install, uninstall and widget placement of the final 0.3.3 build were not retested.
 
 ## Build from source
 

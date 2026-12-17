@@ -6,7 +6,7 @@
 
 Vyhledávej a spouštěj aplikace v pohyblivých plástvích, abecedním seznamu nebo mřížce dlaždic. Rozcestník funguje vedle stávající domovské obrazovky. Pohled přepneš přímo v aplikaci nebo ho otevřeš widgetem z plochy.
 
-**[Stáhnout APK 0.3.2](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.2/Rozcestnik-0.3.2.apk)** · [Vydání a kontrolní součet](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.2)
+**[Stáhnout APK 0.3.3](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.3/Rozcestnik-0.3.3.apk)** · [Vydání a kontrolní součet](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.3)
 
 ![Plástve, Abeceda a Dlaždice s ukázkovými aplikacemi](store/rozcestnik-android/preview.jpg)
 
@@ -14,15 +14,15 @@ Vyhledávej a spouštěj aplikace v pohyblivých plástvích, abecedním seznamu
 
 ## Instalace a aktualizace
 
-1. Na telefonu nebo tabletu s Androidem 8.0 (API 26) či novějším a aktuální komponentou Android System WebView otevři vydání [v0.3.2](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.2). Stáhni `Rozcestnik-0.3.2.apk` a `SHA256SUMS.txt`. Jeden balíček funguje na různých architekturách procesoru.
-2. Porovnej SHA-256 balíčku s hodnotou v souboru kontrolních součtů. V PowerShellu ji získáš příkazem `Get-FileHash .\Rozcestnik-0.3.2.apk -Algorithm SHA256`. Pokud se hodnoty liší, stažený soubor nepoužívej.
+1. Na telefonu nebo tabletu s Androidem 8.0 (API 26) či novějším a aktuální komponentou Android System WebView otevři vydání [v0.3.3](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.3). Stáhni `Rozcestnik-0.3.3.apk` a `SHA256SUMS.txt`. Jeden balíček funguje na různých architekturách procesoru.
+2. Porovnej SHA-256 balíčku s hodnotou v souboru kontrolních součtů. V PowerShellu ji získáš příkazem `Get-FileHash .\Rozcestnik-0.3.3.apk -Algorithm SHA256`. Pokud se hodnoty liší, stažený soubor nepoužívej.
 3. Otevři APK a potvrď instalaci. Pokud tě k tomu Android vyzve, povol instalaci z daného prohlížeče nebo správce souborů. Po instalaci můžeš povolení opět vypnout.
-4. Pro aktualizaci otevři novější APK a vyber **Aktualizovat**. Verze 0.3.2 má stejný identifikátor i podpisový certifikát jako 0.3.1 a vyšší číslo sestavení 5. Pokud Android aktualizaci odmítne, ověř původ a podpis balíčku. Odinstalací nebo vymazáním dat přijdeš o místní nastavení, složky i oblíbené.
+4. Pro aktualizaci otevři novější APK a vyber **Aktualizovat**. Verze 0.3.3 má stejný identifikátor i podpisový certifikát jako 0.3.2 a vyšší číslo sestavení 6. Pokud Android aktualizaci odmítne, ověř původ a podpis balíčku. Odinstalací nebo vymazáním dat přijdeš o místní nastavení, složky i oblíbené.
 
 ## Ovládání
 
 - **Oblíbené** — Podrž ikonu a zvol **Přidat do oblíbených** nebo **Odebrat z oblíbených**. Pokud máš víc řádků, v Abecedě a Dlaždicích je rozbalíš tlačítkem **Všechny**. Pořadí změníš podržením a tažením. V původním řazení Pláství jsou oblíbené uprostřed.
-- **Plástve** — V režimu **Podle barev** najdeš podobné ikony u sebe. **Barevný kruh** je rozloží podle odstínu kolem středu. Barvy se počítají z ikon přímo v zařízení. Tažením se volně posouváš a dvěma prsty měníš přiblížení. Klepnutím na ikonu aplikaci otevřeš. Klepni do mezery nebo znovu na záložku **Plástve** a uvidíš vycentrovaný přehled.
+- **Plástve** — V režimu **Podle barev** najdeš podobné ikony u sebe. **Barevný kruh** je rozloží podle odstínu kolem středu. Barvy se počítají z ikon přímo v zařízení. Tažením se volně posouváš a dvěma prsty měníš přiblížení. Klepnutím na ikonu aplikaci otevřeš. Klepni do mezery nebo znovu na záložku **Plástve** a uvidíš vycentrovaný přehled. Od verze 0.3.3 zajišťuje plynulejší posun a přiblížení WebGL 2. Když není k dispozici, aplikace automaticky přepne na Canvas 2D.
 - **Abeceda a Dlaždice** — Klepnutím na písmeno vpravo přejdeš k první odpovídající aplikaci. Tažením po liště se plynule posouváš i mezi písmeny.
 - **Aktualizace seznamu** — Při návratu aplikace do popředí a při změnách balíčků Rozcestník zkontroluje seznam aplikací. Po změně ikony obnoví i barevné řazení. Probíhající gesto můžeš v klidu dokončit.
 - **Složky** — Ve stejné nabídce můžeš změnit složku aplikace. Výchozí kategorie poskytuje Android. Vlastní úpravy platí jen uvnitř Rozcestníku.
@@ -37,7 +37,7 @@ Stáhni a rozbal archiv zdrojů nebo si naklonuj repozitář. Při zachované st
 
 Rozcestník načítá spustitelné položky dostupné aktuálnímu profilu Androidu. Skryté aplikace, jiné profily nebo aplikace bez spouštěcí ikony mohou chybět. Složky domovské obrazovky zůstávají beze změny. Identifikátory aplikací, oblíbené a nastavení zůstávají v soukromém úložišti aplikace. APK nevyžaduje žádná oprávnění Androidu a ve WebView blokuje přístup k síti. Prohlížeč si může předvolby ukázky uložit místně.
 
-U této verze prošel kontrolou podpis balíčku, jeho obsah a rozhraní se simulovaným propojením s Androidem. Instalace, přechod ze starší verze, odinstalace a umístění widgetů na skutečném zařízení zatím nebyly ověřeny.
+Ověřili jsme podpis a obsah APK. Na telefonu jsme vyzkoušeli aktualizaci z verze 0.3.2 i spuštění aplikace. Čistou instalaci, odinstalaci a přidání widgetů jsme u finální verze 0.3.3 znovu netestovali.
 
 ## Sestavení ze zdrojů
 
