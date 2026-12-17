@@ -32,6 +32,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
@@ -80,6 +82,7 @@ public final class MainActivity extends Activity {
     private volatile boolean closed;
     private volatile String mode = "";
     private WebView web;
+    private ProgressBar loading;
     private SharedPreferences settings;
     private boolean started, ready, refreshPending, modePending, backPending;
     // Only the main thread changes scheduling state. Scans and PNG rendering stay off it.
@@ -127,6 +130,16 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new LocalContent());
         web.addJavascriptInterface(new Phone(), "Phone");
         setContentView(web);
+        ui.postDelayed(this::showLoading, 350);
+    }
+
+    private void showLoading() {
+        if (closed || ready) return;
+        loading = new ProgressBar(this);
+        loading.setContentDescription(localizedText(R.string.loading_catalog));
+        loading.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(188, 245, 116)));
+        addContentView(loading, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
     }
 
     private static String readMode(Intent intent) {
@@ -545,6 +558,7 @@ public final class MainActivity extends Activity {
         @Override public void onPageFinished(WebView w, String url) {
             if (INDEX.equals(url) && !closed) {
                 ready = true;
+                if (loading != null) loading.setVisibility(View.GONE);
                 dispatchChanges();
             }
         }
@@ -626,7 +640,7 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void message(int stringId) {
+    private String localizedText(int stringId) {
         String language = "";
         try {
             language = new JSONObject(settings.getString(STATE, "{}")).optString("lang");
@@ -639,7 +653,11 @@ public final class MainActivity extends Activity {
             override.setLocale(Locale.forLanguageTag(language));
             text = createConfigurationContext(override).getString(stringId);
         }
-        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+        return text;
+    }
+
+    private void message(int stringId) {
+        Toast.makeText(this, localizedText(stringId), Toast.LENGTH_SHORT).show();
     }
 
     @Override protected void onDestroy() {

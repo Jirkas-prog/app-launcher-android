@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.3.4 · 2026-12-17
+
+- Custom folders stay separate from built-in categories when their names match across Czech and English. Existing category assignments keep their original meaning. The folder picker marks a custom folder when both labels are the same.
+- If the app cannot save a change, it displays a warning. A long app name no longer pushes the confirmation text off the screen.
+- A progress indicator appears when the initial app list takes longer to load. Its accessibility label follows the saved language.
+
+## 0.3.3 · 2026-12-17
+
+- Honeycomb uses WebGL 2 for smoother panning and zooming, with Canvas 2D as a fallback.

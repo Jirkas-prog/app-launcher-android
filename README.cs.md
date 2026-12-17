@@ -2,7 +2,7 @@
 
 # Rozcestník pro Android
 
-[English](README.md) · **Česky**
+[English](README.md) · **Česky** · [Profil Jirkas-prog](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/README.cs.md)
 
 Vyhledávej a spouštěj aplikace v pohyblivých plástvích, abecedním seznamu nebo mřížce dlaždic. Rozcestník funguje vedle stávající domovské obrazovky. Pohled přepneš přímo v aplikaci nebo ho otevřeš widgetem z plochy.
 

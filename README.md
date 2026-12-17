@@ -2,7 +2,7 @@
 
 # Rozcestník for Android
 
-**English** · [Česky](README.cs.md)
+**English** · [Česky](README.cs.md) · [Jirkas-prog profile](https://github.com/Jirkas-prog)
 
 Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. Rozcestník runs alongside your home screen. Switch views with the three buttons in the app or open a view directly from a widget.
 

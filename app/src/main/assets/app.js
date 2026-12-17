@@ -54,7 +54,14 @@ if(!['original','color','wheel'].includes(state.honeySort))state.honeySort='orig
 if(state.lang==='cs'||state.lang==='en')lang=state.lang;
 setLocale();
 if(device&&Object.keys(modes).includes(Phone.mode()))state.mode=Phone.mode();
-const save=()=>{try{const s=JSON.stringify(state);if(device){persist=Phone.saveState(s)}else{localStorage.setItem(key,s);persist=true}}catch(e){persist=false}};
+function save(){
+ try{
+  const s=JSON.stringify(state);
+  if(device)persist=Phone.saveState(s);
+  else{localStorage.setItem(key,s);persist=true}
+ }catch(e){persist=false}
+ if(!persist)showToast(tr('Změny se nepodařilo uložit. Po restartu se mohou ztratit.','Could not save your changes. They may be lost after a restart.'))
+}
 let q='',tab='all',group=-1,modal=null,prevFocus=null,toastTimer,letterTimer,v=1,searching=false,byId,apps,groups,groupKeys,placed,sceneDispose,dirty=true;
 const get=id=>byId.get(+id),favs=()=>state.stars.filter(id=>byId.has(id)),fav=a=>state.stars.includes(a.id);
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -66,10 +73,14 @@ const first=a=>{let ch=(fold(a.n)[0]||'#').toUpperCase();return /[A-Z]/.test(ch)
 
 const az=(a,b)=>{const x=first(a),y=first(b);return x===y?collator.compare(a.n,b.n):x==='#'?1:y==='#'?-1:x<y?-1:1};
 
+// A translated category can hide its historic storage key. Only colliding
+// custom names need a numeric key. Existing string assignments keep their meaning.
+const categoryKeys=device?categories:demo.groups;
+const customKey=(name,i)=>categoryKeys.includes(name)?i:name;
 function catalog(raw=currentRaw){
  currentRaw=raw;
  // Keep assignments from older versions independent of the display language.
- groupKeys=(device?categories:demo.groups).concat(state.folders);
+ groupKeys=categoryKeys.concat(state.folders.map(customKey));
  const names=device?categories.map((name,i)=>lang==='cs'?name:englishCategories[i]):(lang==='cs'?demo.groupsCs:demo.groups);
  groups=names.concat(state.folders);
  placed=raw.map(a=>{
@@ -80,7 +91,16 @@ function catalog(raw=currentRaw){
  byId=new Map(placed.map(a=>[a.id,a]));apps=placed.slice().sort(az);dirty=true;
 }
 function starFirst(){const g=new Set(),firsts=placed.filter(a=>{if(g.has(a.g))return false;g.add(a.g);return true});return Array.from(new Set([...favs().map(get),...firsts,...placed]))}
-function showToast(t){let n=$('snack');n.textContent=t;n.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.hidden=true,1700)}
+function showToast(text,name=''){
+ const n=$('snack');
+ n.textContent=text;
+ if(name){
+  const label=document.createElement('bdi');label.textContent=name;
+  n.prepend(label,' · ')
+ }
+ n.hidden=false;clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>n.hidden=true,persist?1700:4000)
+}
 const pic=(a,css='')=>'<img loading="lazy" data-pic="'+a.id+'" alt="" class="pic '+css+'" draggable="false">';
 function hydrate(node){node.querySelectorAll('img[data-pic]').forEach(i=>i.src=get(i.dataset.pic).img)}
 function btn(action,inner,cl='',label='',extra=''){return '<button type="button" class="'+cl+'" data-act="'+action+'" '+(label?'aria-label="'+esc(label)+'" title="'+esc(label)+'" ':'')+extra+'>'+inner+'</button>'}
@@ -126,7 +146,7 @@ function toggle(id){
  const removing=fav(app);
  state.stars=removing?state.stars.filter(x=>x!==id):[...favs(),id];
  dirty=true;save();body(true);
- showToast(removing?app.n+tr(" · Odebráno z oblíbených"," · Removed from Favorites"):app.n+tr(" · Přidáno do oblíbených"," · Added to Favorites"))
+ if(persist)showToast(removing?tr("Odebráno z oblíbených","Removed from Favorites"):tr("Přidáno do oblíbených","Added to Favorites"),app.n)
 }
 function alphabetical(arr){
  let c='';return arr.map((a,i)=>{const x=first(a),newGroup=c!==x;c=x;return (newGroup?'<div class="groupmark" data-letter="'+x+'">'+x+'</div>':'')+row(a,i)}).join('')
@@ -488,7 +508,9 @@ function folders(id){
  let content=edit?btn('defaultFolder:'+id,tr("Výchozí zařazení","Use default category")+icon('reset',19),'option')+tr("<form id=\"createFolder\"><input id=\"folderName\" maxlength=\"32\" aria-label=\"Název nové složky\" placeholder=\"Nová složka\" required>","<form id=\"createFolder\"><input id=\"folderName\" maxlength=\"32\" aria-label=\"New folder name\" placeholder=\"New folder\" required>")+btn('newFolder:'+id,icon('plus'),'iconBtn',tr("Vytvořit a zařadit","Create folder and move app"))+'</form>':'';
  content+=groups.map((g,i)=>{
   const items=apps.filter(a=>a.g===i);if(!items.length&&!edit)return '';
-  return btn(edit?'assign:'+id+':'+i:'group:'+i,'<span class="stack">'+items.slice(0,4).map(a=>pic(a)).join('')+'</span><span>'+esc(g)+'<small>'+items.length+'</small></span>'+icon(edit&&edit.g===i?'tick':'chev',17),'folderrow')
+  const duplicate=i>=categoryKeys.length&&groups.slice(0,categoryKeys.length).some(n=>fold(n)===fold(g));
+  const label=esc(g)+(duplicate?tr(' (vlastní)',' (custom)'):'');
+  return btn(edit?'assign:'+id+':'+i:'group:'+i,'<span class="stack">'+items.slice(0,4).map(a=>pic(a)).join('')+'</span><span>'+label+'<small>'+items.length+'</small></span>'+icon(edit&&edit.g===i?'tick':'chev',17),'folderrow')
  }).join('');
  modalShow(edit?tr("Zařadit do složky","Move to folder"):tr("Složky","Folders"),content||tr("<p class=\"meta\">Zatím tu nejsou žádné aplikace.</p>","<p class=\"meta\">There are no apps here yet.</p>"),'folders');
  if(edit)$('createFolder').onsubmit=e=>{e.preventDefault();act('newFolder:'+id)}
@@ -684,8 +706,12 @@ function act(action){
  case 'defaultFolder':delete state.assigned[id];save();applyAssignment();break;
  case 'newFolder':{
    const name=$('folderName').value.trim();if(!name){$('folderName').focus();break}
-   const old=groups.find(n=>fold(n)===fold(name));if(!old)state.folders.push(name);
-   state.assigned[id]=old?groupKeys[groups.indexOf(old)]:name;save();applyAssignment();break
+   const old=groups.findIndex(n=>fold(n)===fold(name));
+   if(old<0){
+    state.assigned[id]=customKey(name,state.folders.length);
+    state.folders.push(name)
+   }else state.assigned[id]=groupKeys[old];
+   save();applyAssignment();break
  }
  case 'search':searching=!searching;if(!searching)q='';render();if(searching)$('query').focus();break;
  case 'clear':q='';if(v===11&&searching){searching=false;render()}else{const field=$('query');field.value='';field.focus();head.querySelector('.clear').hidden=true;body()}break;
@@ -783,7 +809,7 @@ function endPress(e,cancel=false){
    $('rollGrid').insertBefore(g.button,others[g.at]||null);
    g.items.forEach(b=>b.style.removeProperty('order'));
    g.button.classList.remove('dragSource');
-   if(g.at!==g.before.indexOf(g.id))showToast(get(g.id).n+' · '+(lang==='cs'?(g.at+1)+'. místo':'Position '+(g.at+1)))
+   if(persist&&g.at!==g.before.indexOf(g.id))showToast(lang==='cs'?(g.at+1)+'. místo':'Position '+(g.at+1),get(g.id).n)
   }else{expanded=g.oldExpanded;body(true)}
   skip=true
  }else if(g.long){
