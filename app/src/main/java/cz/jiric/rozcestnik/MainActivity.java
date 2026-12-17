@@ -32,6 +32,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
@@ -83,12 +84,14 @@ public final class MainActivity extends Activity {
     private volatile String mode = "";
     private WebView web;
     private ProgressBar loading;
-    private SharedPreferences settings;
-    private boolean started, ready, refreshPending, modePending, backPending;
+    private SharedPreferences settings, palette;
+    private boolean pageReady, catalogReady, started, ready, startupFailed, resumed;
+    private boolean refreshPending, modePending, backPending;
+    private final Runnable startupTimeout = this::showStartupFailure;
     // Only the main thread changes scheduling state. Scans and PNG rendering stay off it.
     private final Map<String, Long> replacing = new HashMap<>();
     private final Set<String> changedPackages = new HashSet<>();
-    private boolean visible, registered, scanning, requested, retry, checkAllIcons;
+    private boolean observing, registered, scanning, requested, retry, checkAllIcons;
     private long revision, runningRevision, due;
     private final Runnable scanTask = this::beginScan;
     private final LruCache<String, byte[]> icons = new LruCache<String, byte[]>(6 * 1024 * 1024) {
@@ -112,6 +115,11 @@ public final class MainActivity extends Activity {
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::navigateBack);
         }
 
+        // Let the package query run on SCANS while the UI thread constructs Chromium.
+        observeChanges();
+        submitScan();
+        // Change the cache version if either color sampler or its 32 px input changes.
+        palette = getSharedPreferences("icon-colors-v1", MODE_PRIVATE);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(27, 35, 44));
         WebSettings options = web.getSettings();
@@ -130,15 +138,34 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new LocalContent());
         web.addJavascriptInterface(new Phone(), "Phone");
         setContentView(web);
+        web.loadUrl(INDEX);
         ui.postDelayed(this::showLoading, 350);
     }
 
     private void showLoading() {
-        if (closed || ready) return;
+        if (closed || ready || startupFailed) return;
         loading = new ProgressBar(this);
         loading.setContentDescription(localizedText(R.string.loading_catalog));
         loading.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(188, 245, 116)));
         addContentView(loading, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+    }
+
+    private void showStartupFailure() {
+        if (closed || ready || startupFailed) return;
+        startupFailed = true;
+        ui.removeCallbacks(startupTimeout);
+        ui.removeCallbacks(scanTask);
+        if (loading != null) loading.setVisibility(View.GONE);
+        web.setVisibility(View.INVISIBLE);
+        Button retryButton = new Button(this);
+        retryButton.setAllCaps(false);
+        retryButton.setText(localizedText(R.string.retry_start));
+        retryButton.setOnClickListener(v -> {
+            v.setEnabled(false);
+            recreate();
+        });
+        addContentView(retryButton, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
     }
 
@@ -169,6 +196,30 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void startIfReady() {
+        // Both notifications run on the UI thread. A retry or a newer package
+        // event must finish before the first list becomes interactive.
+        if (closed || !resumed || startupFailed || started || !pageReady || !catalogReady
+                || scanning || requested) return;
+        started = true;
+        modePending = false;
+        try {
+            web.evaluateJavascript("window.startApp(" + JSONObject.quote(mode) + ")", result -> {
+                if (closed || startupFailed) return;
+                if (!"true".equals(result)) {
+                    showStartupFailure();
+                    return;
+                }
+                ready = true;
+                ui.removeCallbacks(startupTimeout);
+                if (loading != null) loading.setVisibility(View.GONE);
+                dispatchChanges();
+            });
+        } catch (RuntimeException unavailable) {
+            showStartupFailure();
+        }
+    }
+
     private void dispatchChanges() {
         if (!ready || closed) return;
         if (refreshPending) {
@@ -183,7 +234,7 @@ public final class MainActivity extends Activity {
 
     private final BroadcastReceiver changes = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent event) {
-            if (!visible || closed) return;
+            if (!observing || closed) return;
             String action = event.getAction();
             if (event.getData() != null && "package".equals(event.getScheme())) {
                 String pkg = event.getData().getSchemeSpecificPart();
@@ -212,7 +263,12 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
-        visible = true;
+        observeChanges();
+    }
+
+    private void observeChanges() {
+        observing = true;
+        if (registered) return;
         IntentFilter packages = new IntentFilter();
         packages.addDataScheme("package");
         packages.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -236,31 +292,46 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (!requested && (!scanning || revision != runningRevision)) requestScan(0);
+        resumed = true;
+        if (startupFailed) return;
+        if (!ready) ui.postDelayed(startupTimeout, 20000);
+        // The worker and page may both have completed before the first resume.
+        if (catalogReady && !started) startIfReady();
+        else if (!requested && (!scanning || revision != runningRevision)) requestScan(0);
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        ui.removeCallbacks(startupTimeout);
+        super.onPause();
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
-        if (visible) {
+        if (observing) {
             checkAllIcons = true;
             requestScan(280);
         }
     }
 
     @Override protected void onStop() {
-        visible = false;
+        observing = false;
+        catalogReady = false;
         revision++;
         requested = false;
         ui.removeCallbacks(scanTask);
-        if (registered) {
-            unregisterReceiver(changes);
-            registered = false;
-        }
+        stopObserving();
         super.onStop();
     }
 
+    private void stopObserving() {
+        if (!registered) return;
+        unregisterReceiver(changes);
+        registered = false;
+    }
+
     private void requestScan(long delay) {
-        if (closed || !visible) return;
+        if (closed || !observing || startupFailed) return;
         retry = false;
         revision++;
         requested = true;
@@ -270,14 +341,18 @@ public final class MainActivity extends Activity {
 
     private void armScan() {
         ui.removeCallbacks(scanTask);
-        if (!requested || scanning || !visible || closed) return;
+        if (!requested || scanning || !observing || closed) return;
         long when = due;
         for (long deadline : replacing.values()) when = Math.max(when, deadline);
         ui.postAtTime(scanTask, when);
     }
 
     private void beginScan() {
-        if (!visible || closed || scanning || !requested) return;
+        if (!observing || closed || scanning || !requested) return;
+        submitScan();
+    }
+
+    private void submitScan() {
         replacing.clear();
         scanning = true;
         requested = false;
@@ -302,7 +377,7 @@ public final class MainActivity extends Activity {
 
     private void finishScan(Catalog next) {
         scanning = false;
-        if (closed || !visible) return;
+        if (closed || !observing || startupFailed) return;
         if (runningRevision != revision) {
             // A newer event arrived mid-query. Never publish an intermediate list.
             armScan();
@@ -321,12 +396,16 @@ public final class MainActivity extends Activity {
             catalog = next;
             changedPackages.clear();
             checkAllIcons = false;
+        } else if (!started) {
+            // A failed query is not an empty catalog. Keep the saved layout intact.
+            showStartupFailure();
+            return;
         } else {
             message(R.string.error_catalog);
         }
         if (!started) {
-            started = true;
-            web.loadUrl(INDEX);
+            catalogReady = true;
+            startIfReady();
         } else if (changed) {
             refreshPending = true;
             dispatchChanges();
@@ -461,10 +540,10 @@ public final class MainActivity extends Activity {
         Catalog current = catalog;
         IconRef ref = current.images.get(id);
         if (ref == null || !ref.url.equals(url)) return null;
-        byte[] png = icons.get(url);
+        byte[] png = ref.content == null ? null : icons.get(url);
         if (png != null) return png;
         synchronized (ref) {
-            png = icons.get(url);
+            png = ref.content == null ? null : icons.get(url);
             if (png == null) {
                 ResolveInfo item = current.activities.get(id);
                 png = renderIcon(item, ref.pixels);
@@ -479,7 +558,7 @@ public final class MainActivity extends Activity {
                     // The PNG was evicted and the package changed before its broadcast.
                     // Never serve different image bytes under an already observed URL.
                     if (!ref.fallback) ui.post(() -> {
-                        if (!closed && visible && catalog.images.get(id) == ref) {
+                        if (!closed && observing && catalog.images.get(id) == ref) {
                             changedPackages.add(item.activityInfo.packageName);
                             requestScan(280);
                         }
@@ -553,20 +632,79 @@ public final class MainActivity extends Activity {
             return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
                     HEADERS, new ByteArrayInputStream(new byte[0]));
         }
-
-        @Override public void onPageFinished(WebView w, String url) {
-            if (INDEX.equals(url) && !closed) {
-                ready = true;
-                if (loading != null) loading.setVisibility(View.GONE);
-                dispatchChanges();
-            }
-        }
     }
 
     private final class Phone {
+        @JavascriptInterface public void pageReady() {
+            ui.post(() -> {
+                if (closed) return;
+                pageReady = true;
+                startIfReady();
+            });
+        }
+
         @JavascriptInterface public String catalog() { return catalog.json; }
         @JavascriptInterface public String mode() { return mode; }
         @JavascriptInterface public String readState() { return settings.getString(STATE, ""); }
+
+        // Image URLs can survive a theme change. Only reuse colors after getIcon
+        // has fingerprinted the actual PNG served to this page.
+        @JavascriptInterface public String readPalette() {
+            if (closed) return "{}";
+            Catalog current = catalog;
+            try {
+                Map<String, ?> saved = palette.getAll();
+                if (saved.isEmpty()) return "{}";
+                JSONObject result = new JSONObject();
+                Set<String> obsolete = new HashSet<>(saved.keySet());
+                boolean complete = true;
+                for (IconRef ref : current.images.values()) {
+                    String hash = ref.content;
+                    if (hash == null || ref.fallback) {
+                        complete = false;
+                        continue;
+                    }
+                    obsolete.remove(hash);
+                    Object value = saved.get(hash);
+                    if (value instanceof String && ((String) value).length() <= 512) {
+                        result.put(ref.url, value);
+                    }
+                }
+                if (complete && !obsolete.isEmpty() && current == catalog && !closed) {
+                    SharedPreferences.Editor edit = palette.edit();
+                    for (String hash : obsolete) edit.remove(hash);
+                    edit.apply();
+                }
+                return result.toString();
+            } catch (JSONException | RuntimeException ignored) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface public void savePalette(String json) {
+            if (closed || json == null || json.length() > 1024 * 1024) return;
+            Catalog current = catalog;
+            SCANS.execute(() -> {
+                try {
+                    JSONObject rows = new JSONObject(json);
+                    SharedPreferences.Editor edit = palette.edit();
+                    for (IconRef ref : current.images.values()) {
+                        String hash = ref.content;
+                        if (hash == null || ref.fallback) continue;
+                        JSONArray color = rows.optJSONArray(ref.url);
+                        if (color == null || color.length() != 10) continue;
+                        boolean numeric = true;
+                        for (int i = 0; i < color.length(); i++) {
+                            if (!(color.opt(i) instanceof Number)) numeric = false;
+                        }
+                        if (numeric) edit.putString(hash, color.toString());
+                    }
+                    if (current == catalog) edit.apply();
+                } catch (JSONException | RuntimeException ignored) {
+                    // This cache is optional and separate from user preferences.
+                }
+            });
+        }
 
         @JavascriptInterface public boolean saveState(String json) {
             if (closed || json == null || json.length() > 131072) return false;
@@ -661,6 +799,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         closed = true;
+        stopObserving();
         ui.removeCallbacksAndMessages(null);
         if (web != null) {
             web.removeJavascriptInterface("Phone");

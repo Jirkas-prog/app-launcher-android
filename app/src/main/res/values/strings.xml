@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Rozcestník</string>
     <string name="loading_catalog">Loading apps</string>
+    <string name="retry_start">Could not start. Try again</string>
     <string name="error_catalog">Could not load the app list.</string>
     <string name="error_launch">Could not open the app.</string>
     <string name="w_label_honey">Honeycomb</string>

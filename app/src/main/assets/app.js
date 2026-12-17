@@ -56,7 +56,6 @@ try{
 if(!['original','color','wheel'].includes(state.honeySort))state.honeySort='original';
 if(state.lang==='cs'||state.lang==='en')lang=state.lang;
 setLocale();
-if(device&&Object.keys(modes).includes(Phone.mode()))state.mode=Phone.mode();
 function save(){
  try{
   const s=JSON.stringify(state);
@@ -910,33 +909,73 @@ function dominantColor(data,n){
  const C=Math.hypot(winning.a,winning.b)/winning.w;
  return {h,L:winning.L/winning.w,C,tone,share,white:white/total,black:black/total}
 }
-const readingImages=new Map();
-async function inspectColors(entries){
+function restoreColors(entries){
+ if(!device||typeof Phone.readPalette!=='function')return;
+ let saved;
+ try{saved=JSON.parse(Phone.readPalette())}catch{return}
+ if(!saved||typeof saved!=='object')return;
+ const unit=x=>x>=0&&x<=1.000001;
+ for(const {img} of entries){
+  if(chromaCache.has(img)||typeof saved[img]!=='string')continue;
+  try{
+   const row=JSON.parse(saved[img]);
+   if(!Array.isArray(row)||row.length!==10||!row.every(Number.isFinite))continue;
+   const [h,L,C,tone,share,white,black,angle,s,light]=row;
+   if((h!==-1&&(h<0||h>=360))||angle<0||angle>=radians||
+      ![L,C,tone,share,white,black,s,light].every(unit))continue;
+   chromaCache.set(img,{h,L,C,tone,share,white,black,wheel:{angle,s,L:light}})
+  }catch{} // Recompute only the damaged record.
+ }
+}
+function saveColors(rows){
+ if(!device||!rows.length||typeof Phone.savePalette!=='function')return;
+ try{Phone.savePalette(JSON.stringify(Object.fromEntries(rows)))}catch{}
+}
+function imageLoaded(img){
+ if(img.complete)return Promise.resolve();
+ return new Promise(resolve=>{
+  const done=()=>{
+   img.removeEventListener('load',done);img.removeEventListener('error',done);resolve()
+  };
+  img.addEventListener('load',done);img.addEventListener('error',done)
+ })
+}
+async function inspectColors(entries,images=new Map()){
+ // Reuse the honeycomb's own images. A background catalog refresh supplies
+ // only the new images, before their buttons have been mounted.
+ const pending=entries.filter(a=>!chromaCache.has(a.img));
+ if(!pending.length)return;
+ await Promise.all(pending.map(({img:url})=>{
+  let img=images.get(url);
+  if(!img){img=new Image();img.src=url;images.set(url,img)}
+  return imageLoaded(img)
+ }));
+ restoreColors(pending);
+ const missing=pending.filter(a=>!chromaCache.has(a.img));
+ if(!missing.length)return;
  const canvas=document.createElement('canvas'),n=32;
  canvas.width=canvas.height=n;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
- const missing=entries.filter(a=>!chromaCache.has(a.img));
+ const rows=[];
  for(let base=0;base<missing.length;base+=12){
-  await Promise.all(missing.slice(base,base+12).map(async a=>{
-   if(chromaCache.has(a.img))return;
-   if(readingImages.has(a.img))return readingImages.get(a.img);
-   const task=(async()=>{
-   const img=new Image();
+  for(const a of missing.slice(base,base+12)){
+   if(chromaCache.has(a.img))continue;
+   const img=images.get(a.img);
    try{
-    await new Promise((ok,fail)=>{img.onload=ok;img.onerror=fail;img.src=a.img});
+    if(!img.naturalWidth)throw Error();
     ctx.clearRect(0,0,n,n);ctx.drawImage(img,0,0,n,n);
     const pixels=ctx.getImageData(0,0,n,n).data;
-    chromaCache.set(a.img,{...dominantColor(pixels,n),wheel:wheelSample(pixels,n)})
+    const c=dominantColor(pixels,n),wheel=wheelSample(pixels,n);
+    chromaCache.set(a.img,{...c,wheel});
+    rows.push([a.img,[c.h,c.L,c.C,c.tone,c.share??0,c.white??0,c.black??0,wheel.angle,wheel.s,wheel.L]])
    }catch{
     // A missing or unreadable image still keeps its original, tappable slot.
     chromaCache.set(a.img,{h:-1,L:.5,C:0,tone:.5,missing:true})
    }
-   })();
-   readingImages.set(a.img,task);
-   try{await task}finally{readingImages.delete(a.img)}
-  }));
+  }
   if(base+12<missing.length)await new Promise(r=>setTimeout(r,0))
  }
+ if(rows.length)setTimeout(()=>saveColors(rows),0)
 }
 function colorLayout(entries,spots){
  // Each family takes precisely as many adjacent angular slots as it has apps.
@@ -1607,7 +1646,7 @@ function mountScene(el){
   // Avoid flashing an unrelated order while decoding a cold color layout.
   if(state.honeySort!=='original')field.classList.add('readingColors');
   paint();arrange(false);
-  inspectColors(original).then(()=>{
+  inspectColors(original,new Map(nodes.map(({a,b})=>[a.img,b.firstChild]))).then(()=>{
    if(dead)return;
    applyColors();field.classList.remove('readingColors')
   })
@@ -1624,4 +1663,10 @@ function mountScene(el){
  }
 }
 
-syncMotion();catalog(getCatalog());render();save();
+window.startApp=function(mode){
+ if(Object.keys(modes).includes(mode))state.mode=mode;
+ syncMotion();catalog(getCatalog());render();save();
+ return true
+};
+if(device&&typeof Phone.pageReady==='function')Phone.pageReady();
+else window.startApp(device?Phone.mode():'');

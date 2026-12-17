@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.6 · 2026-12-17
+
+- Honeycomb remembers the colors of unchanged icons across restarts. By color and Color wheel share the same private cache. A new or changed image is analyzed when needed.
+- Rozcestník now checks launchable apps while the interface loads. It waits for both before showing the requested view. If startup fails, tap the retry button to try again.
+
 ## 0.3.5 · 2026-12-17
 
 - Removed in-app folders, category labels and folder management from all three views, search and settings. Touch and hold an app to add it to Favorites or remove it.

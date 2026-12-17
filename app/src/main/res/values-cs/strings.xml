@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Rozcestník</string>
     <string name="loading_catalog">Načítání aplikací</string>
+    <string name="retry_start">Spuštění se nezdařilo. Zkusit znovu</string>
     <string name="error_catalog">Seznam aplikací se nepodařilo načíst.</string>
     <string name="error_launch">Aplikaci se nepodařilo otevřít.</string>
     <string name="w_label_honey">Plástve</string>
