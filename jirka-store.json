@@ -4,19 +4,19 @@
     {
       "id": "rozcestnik-android",
       "name": "Rozcestník",
-      "nameEn": "Rozcestník",
+      "nameEn": "App Launcher",
       "description": "Najdi aplikaci podle názvu nebo barvy ikony. Plástve seskupí podobné ikony nebo je rozloží do barevného kruhu. Podržením ikony přidáš aplikaci do oblíbených. V Abecedě a Dlaždicích stačí klepnout na písmeno nebo táhnout po liště. Widgety otevřou vybraný pohled. Funguje offline na Androidu 8 a novějším. Jedno APK pro telefony i tablety. Plástve si po restartu pamatují barvy nezměněných ikon. Při aktualizaci z verze 0.3.4 nebo starší se odstraní jen složky uvnitř Rozcestníku. Oblíbené i složky v telefonu zůstanou zachované.",
-      "descriptionEn": "Find an app by name or icon color. Honeycomb groups similar icons or arranges them in a color wheel. Touch and hold an app to add it to Favorites. Tap or drag along the alphabet in A–Z or Grid. Widgets open your chosen view. Works offline on Android 8 or later. One APK for phones and tablets. Honeycomb remembers the colors of unchanged icons across restarts. Updating from 0.3.4 or earlier removes only the folders inside Rozcestník. Your favorites and launcher folders stay intact.",
+      "descriptionEn": "Find an app by name or icon color. Honeycomb groups similar icons or arranges them in a color wheel. Touch and hold an app to add it to Favorites. Tap or drag along the alphabet in A–Z or Grid. Widgets open your chosen view. Works offline on Android 8 or later. One APK for phones and tablets. Honeycomb remembers the colors of unchanged icons across restarts. Updating from 0.3.4 or earlier removes only the folders inside App Launcher. Your favorites and launcher folders stay intact.",
       "category": "android",
       "version": "0.3.6",
       "kind": "apk",
       "packageName": "cz.jiric.rozcestnik",
       "versionCode": 9,
-      "repository": "https://github.com/Jirkas-prog/rozcestnik-android",
-      "url": "https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.6/Rozcestnik-0.3.6.apk",
+      "repository": "https://github.com/Jirkas-prog/app-launcher-android",
+      "url": "https://github.com/Jirkas-prog/app-launcher-android/releases/download/v0.3.6/Rozcestnik-0.3.6.apk",
       "sha256": "d634c9764eeb76b6fd1436300bb03047ebb304ebcfc7dcb11718b300c1276634",
-      "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/rozcestnik-android/main/store/rozcestnik-android/icon.png",
-      "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/rozcestnik-android/main/store/rozcestnik-android/preview.jpg"
+      "iconUrl": "https://raw.githubusercontent.com/Jirkas-prog/app-launcher-android/main/store/rozcestnik-android/icon.png",
+      "screenshotUrl": "https://raw.githubusercontent.com/Jirkas-prog/app-launcher-android/main/store/rozcestnik-android/preview.jpg"
     }
   ]
 }

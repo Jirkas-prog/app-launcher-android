@@ -1,55 +1,55 @@
 <img src="store/rozcestnik-android/icon.png" width="72" alt="">
 
-# Rozcestník pro Android
+# App Launcher for Android
 
-[English](README.md) · **Česky** · [Profil Jirkas-prog](https://github.com/Jirkas-prog/Jirkas-prog/blob/main/README.cs.md)
+[Jirkas-prog profile](https://github.com/Jirkas-prog)
 
-Vyhledávej a spouštěj aplikace v pohyblivých plástvích, abecedním seznamu nebo mřížce dlaždic. Rozcestník funguje vedle stávající domovské obrazovky. Pohled přepneš přímo v aplikaci nebo ho otevřeš widgetem z plochy.
+Find and launch apps in a zoomable honeycomb, an alphabetical list or a grid. App Launcher runs alongside your home screen. Switch views with the three buttons in the app or open a view directly from a widget.
 
-**[Stáhnout APK 0.3.6](https://github.com/Jirkas-prog/rozcestnik-android/releases/download/v0.3.6/Rozcestnik-0.3.6.apk)** · [Vydání a kontrolní součet](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.6)
+**[Download APK 0.3.6](https://github.com/Jirkas-prog/app-launcher-android/releases/download/v0.3.6/Rozcestnik-0.3.6.apk)** · [Release and checksum](https://github.com/Jirkas-prog/app-launcher-android/releases/tag/v0.3.6)
 
-![Plástve, Abeceda a Dlaždice s ukázkovými aplikacemi](store/rozcestnik-android/preview.jpg)
+![Honeycomb, A–Z and Grid with sample apps](store/rozcestnik-android/preview.jpg)
 
-*Snímek interaktivní ukázky se smyšlenými aplikacemi.*
+*Screenshot of the interactive demo with fictional apps.*
 
-## Instalace a aktualizace
+## Install and update
 
-**Před aktualizací z 0.3.4 nebo starší verze** si případně poznamenej obsah složek v Rozcestníku. Při prvním spuštění po aktualizaci se jejich názvy a přiřazení odstraní. Složky na ploše a v seznamu aplikací telefonu zůstanou beze změny. Zachovají se i oblíbené, jejich pořadí a ostatní nastavení.
+**Before updating from 0.3.4 or earlier**, make a note of any in-app folders you want to remember. The first launch after this update removes their names and assignments. Your launcher’s folders stay intact, as do favorites, their order and the rest of your settings.
 
-1. Na telefonu nebo tabletu s Androidem 8.0 (API 26) či novějším a aktuální komponentou Android System WebView otevři vydání [v0.3.6](https://github.com/Jirkas-prog/rozcestnik-android/releases/tag/v0.3.6). Stáhni `Rozcestnik-0.3.6.apk` a `SHA256SUMS.txt`. Jeden balíček funguje na různých architekturách procesoru.
-2. Porovnej SHA-256 balíčku s hodnotou v souboru kontrolních součtů. V PowerShellu ji získáš příkazem `Get-FileHash .\Rozcestnik-0.3.6.apk -Algorithm SHA256`. Pokud se hodnoty liší, stažený soubor nepoužívej.
-3. Otevři APK a potvrď instalaci. Pokud tě k tomu Android vyzve, povol instalaci z daného prohlížeče nebo správce souborů. Po instalaci můžeš povolení opět vypnout.
-4. Pro aktualizaci otevři novější APK a vyber **Aktualizovat**. Verze 0.3.6 má stejný identifikátor i podpisový certifikát jako 0.3.5 a vyšší číslo sestavení 9. Pokud Android aktualizaci odmítne, ověř původ a podpis balíčku. Odinstalací nebo vymazáním dat přijdeš o místní nastavení i oblíbené.
+1. On a phone or tablet with Android 8.0 (API 26) or later and an up-to-date Android System WebView, open the [v0.3.6](https://github.com/Jirkas-prog/app-launcher-android/releases/tag/v0.3.6) release. Download `Rozcestnik-0.3.6.apk` and `SHA256SUMS.txt`. The same APK works across CPU architectures.
+2. Check the SHA-256 digest against the checksum file. For example, run `Get-FileHash .\Rozcestnik-0.3.6.apk -Algorithm SHA256` in PowerShell. If the values differ, discard the download.
+3. Open the APK and confirm installation. If prompted, allow that browser or file manager to install apps, then revoke this access after installation.
+4. To update a matching signed copy, open the newer APK and choose **Update**. Version 0.3.6 uses the same package and signing certificate as 0.3.5, with version code 9. If Android rejects an update, check the source and signature before proceeding. Uninstalling or clearing storage removes local settings and favorites.
 
-## Ovládání
+## Make it yours
 
-- **Oblíbené** — Podrž ikonu a zvol **Přidat do oblíbených** nebo **Odebrat z oblíbených**. Pokud máš víc řádků, v Abecedě a Dlaždicích je rozbalíš tlačítkem **Všechny**. Pořadí změníš podržením a tažením. V původním řazení Pláství jsou oblíbené uprostřed.
-- **Plástve** — V režimu **Podle barev** najdeš podobné ikony u sebe. **Barevný kruh** je rozloží podle odstínu kolem středu. Při prvním otevření Pláství rozpozná Rozcestník barvy ikon přímo v zařízení. Po dalším spuštění použije uložené barvy pro stejné obrázky. Obě řazení sdílejí výsledky a stačí dopočítat nové, změněné nebo chybějící údaje. Tažením se volně posouváš a dvěma prsty měníš přiblížení. Klepnutím na ikonu aplikaci otevřeš. Klepni do mezery nebo znovu na záložku **Plástve** a uvidíš vycentrovaný přehled. Od verze 0.3.3 zajišťuje plynulejší posun a přiblížení WebGL 2. Když není k dispozici, aplikace automaticky přepne na Canvas 2D.
-- **Abeceda a Dlaždice** — Klepnutím na písmeno vpravo přejdeš k první odpovídající aplikaci. Tažením po liště se plynule posouváš i mezi písmeny.
-- **Aktualizace seznamu** — Při návratu aplikace do popředí a při změnách balíčků Rozcestník zkontroluje seznam aplikací. Po změně ikony obnoví i barevné řazení. Probíhající gesto můžeš v klidu dokončit.
-- **Vzhled** — Vyber si češtinu nebo angličtinu, čtyři předvolby nebo **Vlastní**. Pro každý pohled zvlášť můžeš nastavit černou, bílou nebo vlastní barvu pozadí. V nabídce **Rychlost animací** nastavíš rozbalení oblíbených a odsouvání okolních ikon samostatně. Výchozí rychlost obou je 0,5×. Systémové omezení pohybu má přednost.
-- **Widgety** — Na plochu přidej zkratku jednoho pohledu 1 × 1 nebo tři tlačítka vedle sebe 2 × 1. Přidání potvrď na ploše. Pokud přímé přidání není dostupné, použij systémovou nabídku widgetů. Konečnou velikost a polohu řídí domovská obrazovka.
+- **Favorites** — Touch and hold an icon, then choose **Add to Favorites** or **Remove from Favorites**. In A–Z and Grid, tap **Show all** when favorites span multiple rows. Hold a favorite and drag it to reorder. The **Original** honeycomb layout puts favorites near the center.
+- **Honeycomb** — Choose **By color** to group similar icons or **Color wheel** to arrange them by hue around the center. The first time you open Honeycomb, App Launcher analyzes the icons on your device. Both layouts reuse saved colors across restarts. Only new or changed images and missing color records need analysis. Drag freely, pinch to zoom and tap an icon to open it. Tap a gap or the **Honeycomb** tab again to return to the centered overview. App Launcher uses WebGL 2 for smoother panning and zooming. It switches to Canvas 2D automatically if WebGL is unavailable.
+- **A–Z and Grid** — Tap a letter on the right to jump to the first matching app. Slide along the alphabet to scroll smoothly between letters.
+- **App updates** — App Launcher checks for changes when it returns to the foreground and when Android reports package changes. New icons update the color layouts. The view waits for an active gesture to finish before applying a fresh list.
+- **Appearance** — Choose English or Czech, four presets or **Custom**. Choose black, white or your own background for each view. **Animation speed** offers independent controls for expanding favorites and moving adjacent icons. Both start at 0.5×. System reduced motion takes precedence.
+- **Widgets** — Add a single 1 × 1 shortcut or a 2 × 1 row of three view buttons. Confirm the request on the home screen. If pinning is unavailable, use your launcher’s widget picker. The launcher controls sizing and placement.
 
-## Vyzkoušení v prohlížeči
+## Try it in a browser
 
-Stáhni a rozbal archiv zdrojů nebo si naklonuj repozitář. Při zachování struktury projektu otevři v aktuálním prohlížeči místní soubor [demo/index.html](demo/index.html). Ukázka používá skutečné rozhraní aplikace s 52 smyšlenými názvy a původními kreslenými ikonami. Spouštění aplikací i widgety simuluje. Ukázkový seznam se do APK nepřibaluje.
+Download and extract the source archive or clone this repository. Open [demo/index.html](demo/index.html) locally in a modern browser, keeping the directory structure intact. The demo uses the app’s actual interface with 52 fictional names and original illustrated icons. Launches and widgets are simulated. The sample catalog is excluded from the APK.
 
-## Soukromí a omezení
+## Privacy and limitations
 
-Rozcestník načítá spustitelné položky dostupné aktuálnímu profilu Androidu. Skryté aplikace, jiné profily nebo aplikace bez spouštěcí ikony mohou chybět. Složky domovské obrazovky zůstávají beze změny. Identifikátory aplikací, oblíbené a nastavení zůstávají v soukromém úložišti aplikace. Pro barevné řazení se tam samostatně ukládají jen otisky obrázků a číselné hodnoty barev. APK nevyžaduje žádná oprávnění Androidu a ve WebView blokuje přístup k síti. Prohlížeč si může předvolby ukázky uložit místně.
+App Launcher queries launchable activities visible to the current Android profile. Hidden apps, other profiles and apps without a launcher entry may be missing. It cannot change your launcher’s folders. App identifiers, favorites and settings stay in private app storage. The separate color cache stores only image fingerprints and numerical color values. The package requests no Android permissions and blocks network access in its WebView. The browser demo stores its preferences locally when supported.
 
-Podepsané APK jsme porovnali se zdroji. V Chromiu se simulovaným propojením s Androidem jsme otestovali čisté profily a přechod z 0.3.5, obnovení barev ikon po restartu, vyhledávání, oblíbené, všechny tři pohledy a žádosti o přidání widgetů. Instalaci a umístění widgetů na skutečném zařízení jsme u verze 0.3.6 neověřili.
+The signed APK was checked against the source. Fresh profiles and upgrades from 0.3.5 were tested in Chromium with a simulated Android bridge. These tests covered color reuse across restarts, app search, favorites, all three views and widget requests. Installation and widget placement on a physical device have not been verified for 0.3.6.
 
-## Sestavení ze zdrojů
+## Build from source
 
-Ve Windows potřebuješ PowerShell 5.1 nebo novější, Android SDK Platform 34, Build Tools 34.0.0, JDK 8 a Javu 17. Do proměnných `ANDROID_SDK_ROOT`, `JAVA8_HOME` a `JAVA17_HOME` nastav cesty k příslušným instalacím. V kořeni repozitáře spusť
+On Windows, install PowerShell 5.1 or later, Android SDK Platform 34, Build Tools 34.0.0, JDK 8 and Java 17. Set `ANDROID_SDK_ROOT`, `JAVA8_HOME` and `JAVA17_HOME` to their installation directories. From the repository root run
 
 ```powershell
 .\build.ps1 -Sdk $env:ANDROID_SDK_ROOT -Jdk8Bin "$env:JAVA8_HOME\bin" -Java17 "$env:JAVA17_HOME\bin\java.exe"
 ```
 
-Nepodepsané APK najdeš v `out/`. Pro vlastní podepsané sestavení doplň parametry `-Keystore`, `-KeyAlias` a `-StorePassFile` s vlastními údaji. Parametr `-KeyPassFile` použij jen pro odlišné heslo klíče. Podpisové soubory uchovávej mimo repozitář. Balíčkem podepsaným jiným klíčem nelze aktualizovat oficiální vydání.
+The unsigned APK appears in `out/`. For a personal build, add `-Keystore`, `-KeyAlias` and `-StorePassFile` with your own external signing inputs. Use `-KeyPassFile` only for a separate key password. Keep those files outside the repository. A different signing key cannot update the official build.
 
-## Podmínky
+## Terms
 
-Zdrojový kód, grafiku a ilustrace ukázky si zde můžeš prohlédnout. Repozitář neuděluje samostatnou licenci k dalšímu užití nebo šíření.
+The source, app artwork and demo illustrations are provided here for inspection. No separate license for reuse or redistribution is granted in this repository.
